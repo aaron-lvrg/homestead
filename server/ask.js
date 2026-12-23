@@ -300,7 +300,7 @@ Rules:
             if (!tool) throw new Error(`There's no tool called ${x.name}`);
             const { args, note } = settleOwner(cleanArgs(JSON.parse(x.args || "{}"), people), people, talk.filter((m) => m.role === "user").map((m) => m.content));
             const what = describe(x.name, args, people);
-            content = `${note ? `${note}. ` : ""}${shrink(await tool.run(args), ...(x.name === "query_table" ? [new Set(["created_at", ...(REFERRED_TO.includes(args.table) ? [] : ["id"])]), RAW_ROWS] : [NO_USE]))}`;
+            content = `${note ? `${note}. ` : ""}${shrink(await tool.run(args), ...(x.name === "query_table" ? [new Set(["created_at", "shop", ...(REFERRED_TO.includes(args.table) ? [] : ["id"])]), RAW_ROWS] : [NO_USE]))}`;
             if (what) { looked = true; event({ type: "lookup", ...what }); }
           } catch (e) { content = `Error: ${e.message}`; } // the model gets to see it and try again
           messages.push({ role: "tool", tool_call_id: x.id, content });

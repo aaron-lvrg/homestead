@@ -54,7 +54,7 @@ It's a single small Node server and Postgres. There's no bank sync, no telemetry
 - **Budget lists** (Christmas, a holiday) and a **life planner** for bigger goals.
 - **Insights**: where the pay goes, what changed since last month in plain sentences, your biggest costs, and how the year went.
 - **Add up**: click any prices to total them, like "what do our subscriptions come to?"
-- **Food shop**: shuffle the week's meals and get one merged shopping list, sorted by aisle. **Next week** starts a fresh one.
+- **Food shop**: shuffle the week's meals and get one merged shopping list, sorted by aisle. **Finish shop** logs what it cost to your weekly groceries and keeps it under **Past shops**, with the meals and what you bought. **Next week** starts a fresh one.
 - **To-dos**: a shared drag-and-drop board (To do, Doing, Done).
 - **Your look**: light, dark or match the device, nine accent colours, a high contrast option, and comfy or compact density, chosen per device. An eye button hides every amount when someone's looking over your shoulder.
 - **Today**: an at-a-glance row (bills due this week, left to spend, net worth, routine streak), then both of your daily routines, your to-dos and the month's money jobs, and recent activity. Choose which sections show.

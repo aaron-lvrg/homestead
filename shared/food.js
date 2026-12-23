@@ -35,3 +35,23 @@ const AISLE_WORDS = [
   ["Fruit & veg", "onion|garlic|potato|carrot|broccoli|pepper|lemon|lime|apple|banana|tomato|salad|lettuce|cucumber|mushroom|spinach|courgette|avocado|berr|grape|orange|ginger|chilli|coriander|basil|parsley|veg|leek|cabbage|cauliflower|celery|pear|melon|kale|beansprout"],
 ].map(([aisle, words]) => [aisle, new RegExp(`\\b(?:${words})`, "i")]);
 export const aisleOf = (name) => AISLE_WORDS.find(([, re]) => re.test(name))?.[0] ?? "Other";
+
+// A finished food shop is a spend with `shop` set: { store, meals: { dinner: ["🍝 Bolognese"] }, items: ["2 onions", "Milk"] }.
+// The API can put anything in there, so read it through this.
+const texts = (xs) => (Array.isArray(xs) ? xs.filter((x) => typeof x === "string") : []);
+export const readShop = (spend) => ({ store: typeof spend.shop?.store === "string" ? spend.shop.store : "", items: texts(spend.shop?.items),
+  meals: Object.fromEntries(["dinner", "lunch", "breakfast"].map((k) => [k, texts(spend.shop?.meals?.[k])])) });
+export const listItem = (i) => (i.qty === 1 ? i.name : `${i.qty} ${i.name}`); // how the shopping list reads it back
+
+// What's ticked but not in one of this week's earlier shops, so a top-up shop only records what it added.
+export function newlyGot(items, got, shops) {
+  const had = new Set(shops.flatMap((s) => shoppingList([{ ingredients: readShop(s).items.join("\n") }]).map((i) => i.key)));
+  return items.filter((i) => got.has(i.key) && !had.has(i.key));
+}
+
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export function shopSummary(spend) {
+  const { meals, items } = readShop(spend);
+  return [meals.dinner.length && count(meals.dinner.length, "dinner"), meals.lunch.length && count(meals.lunch.length, "lunch", "lunches"),
+    meals.breakfast.length && count(meals.breakfast.length, "breakfast"), items.length && count(items.length, "item")].filter(Boolean).join(", ");
+}

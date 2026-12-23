@@ -1,4 +1,4 @@
-import { pad } from "./dates.js";
+import { daysBetween, pad } from "./dates.js";
 
 // Plain CSV with quotes; the delimiter (comma, semicolon or tab) is guessed from the header line.
 export function parseCsv(text) {
@@ -82,4 +82,20 @@ export function parseBankCsv(text, monthFirst = false) {
   if (out < 0) sign = parsed.filter((r) => r.value < 0).length >= parsed.filter((r) => r.value > 0).length ? -1 : 1;
   else sign = parsed.some((r) => r.value > 0) ? 1 : -1; // a "paid out" column may show -12.00 or 12.00
   return parsed.filter((r) => r.value * sign > 0).map((r) => ({ date: r.date, note: r.note, amount: Math.round(Math.abs(r.value) * 100) / 100 }));
+}
+
+// A shop and the bank rarely agree on the name, and the bank can be a few days behind, so go by the amount.
+export const sameShop = (a, b) => Math.round(a.amount * 100) === Math.round(b.amount * 100) && Math.abs(daysBetween(a.date, b.date)) <= 3;
+
+// Marks the bank's spends that are already logged. A food shop only covers one of them.
+export function markLogged(rows, spends) {
+  const logged = new Set(spends.map((x) => `${x.date}|${Number(x.amount)}|${x.note}`));
+  const shops = spends.filter((x) => x.shop);
+  return rows.map((r) => {
+    if (logged.has(`${r.date}|${r.amount}|${r.note}`)) return { ...r, dupe: "already logged" };
+    const i = shops.findIndex((s) => sameShop(s, r));
+    if (i < 0) return { ...r, dupe: null };
+    shops.splice(i, 1);
+    return { ...r, dupe: "already in as a food shop" };
+  });
 }

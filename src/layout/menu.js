@@ -12,6 +12,7 @@ import Insights from "../features/insights/Insights.jsx";
 import Lists from "../features/lists/Lists.jsx";
 import { MealLibrary } from "../features/meals/MealLibrary.jsx";
 import Meals from "../features/meals/Meals.jsx";
+import { Shops } from "../features/meals/Shops.jsx";
 import Planner from "../features/planner/Planner.jsx";
 import Pots from "../features/pots/Pots.jsx";
 import Routine from "../features/routine/Routine.jsx";
@@ -27,6 +28,7 @@ export const NAV = [
   { to: "/routine", label: "Routine", icon: Flame, el: Routine, group: "Home" },
   { to: "/meals", label: "Food shop", icon: ShoppingBasket, el: Meals, group: "Home" },
   { to: "/meals/saved", label: "Your meals", icon: BookOpen, el: MealLibrary, child: true },
+  { to: "/meals/shops", label: "Past shops", icon: Receipt, el: Shops, child: true },
   { to: "/budget", label: "Monthly budget", icon: Calendar, el: Budget, group: "Money" },
   { to: "/checkin", label: "Weekly check-in", icon: CircleCheck, el: Checkin, child: true },
   { to: "/bills", label: "Bills & subscriptions", icon: Receipt, el: Bills, child: true },

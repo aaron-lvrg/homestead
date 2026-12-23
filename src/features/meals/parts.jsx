@@ -6,6 +6,7 @@ export const firstUrl = (text) => text?.match(/https?:\/\/\S+/)?.[0];
 
 // This week's plan lives in one setting:
 // { ids: picked meal ids, pinned: ids kept when shuffling, got: ticked list keys, extras: one-off items,
+//   shops: this week's finished shops (spend ids),
 //   counts: how many of each kind to pick }. Older plans had a single `count` for dinners.
 export const KINDS = [["dinner", "Dinners"], ["lunch", "Lunches"], ["breakfast", "Breakfasts"]];
 export const kindOf = (m) => m.kind || "dinner";

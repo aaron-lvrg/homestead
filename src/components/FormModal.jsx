@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Button, Modal } from "@heroui/react";
 
 // Modal with a form. onSubmit gets the form values as an object; numbers are converted for `numbers` keys.
-export function FormModal({ isOpen, onClose, title, submitLabel = "Save", onSubmit, numbers = [], children, onDelete }) {
+export function FormModal({ isOpen, onClose, title, submitLabel = "Save", onSubmit, numbers = [], children, onDelete, canSubmit = true }) {
   const formId = useId();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function FormModal({ isOpen, onClose, title, submitLabel = "Save", onSubm
               <div>{onDelete && <Button variant="danger-soft" onPress={async () => { if (await onDelete()) onClose(); }}>Delete</Button>}</div>
               <div className="flex gap-2">
                 <Button variant="secondary" onPress={onClose}>Cancel</Button>
-                <Button type="submit" form={formId} isPending={busy}>{submitLabel}</Button>
+                <Button type="submit" form={formId} isPending={busy} isDisabled={!canSubmit}>{submitLabel}</Button>
               </div>
             </Modal.Footer>
           </Modal.Dialog>

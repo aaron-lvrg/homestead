@@ -11,7 +11,7 @@ import { billMonthly, FREQUENCIES, FREQUENCY_HELP, nextDue } from "../shared/bil
 import { billGroup, lineActual, monthBills, monthBreakdown, monthTotals, paidAmount, planPots, visibleFor, weeklyPots } from "../shared/budget.js";
 import { addDays, addMonths, daysBetween, isoDate, monthLabel, setCheckinDay, weekStart } from "../shared/dates.js";
 import { accountPaydown, payoff } from "../shared/debts.js";
-import { aisleOf, AISLES, shoppingList } from "../shared/food.js";
+import { aisleOf, AISLES, readShop, shoppingList, shopSummary } from "../shared/food.js";
 import { region, setRegion, sum } from "../shared/format.js";
 import { monthKey, periodRange, setPayday } from "../shared/paydays.js";
 import { goalStatus, monthsTo, potBalance } from "../shared/pots.js";
@@ -185,11 +185,13 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     // "do we need milk?" gets a straight answer. Anything not on the list gets the whole list: models put "food" or "dinner" here too
     const hits = word ? items.filter((i) => i.key.includes(word)) : [];
     if (hits.length) return { answer: hits.map((i) => (got.has(i.key) ? `${name(i)}: already got, no need to buy` : `${name(i)}: still to buy`)).join(". ") };
+    const shops = d.spends.filter((s) => s.shop).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     return { note: "Meals are picked for the week, not for a set day",
       meals_this_week: Object.fromEntries(["breakfast", "lunch", "dinner"].map((k) => [k, picked.filter((m) => (m.kind || "dinner") === k).map((m) => m.name)])
         .map(([k, xs]) => [`${xs.length} ${k}${xs.length === 1 ? "" : k === "lunch" ? "es" : "s"}`, xs])),
       still_to_buy_count: left.length, still_to_buy: Object.fromEntries(AISLES.map((a) => [a, left.filter((i) => aisleOf(i.name) === a).map(name)]).filter(([, xs]) => xs.length)),
-      already_got_no_need_to_buy: items.filter((i) => got.has(i.key)).map(name) };
+      already_got_no_need_to_buy: items.filter((i) => got.has(i.key)).map(name),
+      ...(shops.length && { last_shops: shops.map((s) => ({ date: s.date, where: readShop(s).store || "not noted", cost: Number(s.amount), bought: shopSummary(s) })) }) };
   }
   async function savedMeals() {
     const { db: d } = await load();

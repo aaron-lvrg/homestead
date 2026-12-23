@@ -3,6 +3,7 @@
 // api(method, path, body) calls /api/<path> and returns the parsed JSON.
 import { dueDatesInMonth } from "../../../shared/bills.js";
 import { addDays, addMonths, isoDate } from "../../../shared/dates.js";
+import { listItem, shoppingList } from "../../../shared/food.js";
 import { monthKey } from "../../../shared/paydays.js";
 
 // Runs a few requests at a time: there are hundreds, and one by one takes too long over the internet.
@@ -118,7 +119,7 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
   ];
   const FIXED = new Set(["Mortgage", "Car finance", "Pocket money"]);
   const monthNotes = { 9: "Boiler serviced. Fine for another year", 7: "Pay rise came through, so more goes into savings from here", 5: "Holiday month: ate out more than usual, worth it", 2: "Service and tyres came out of the car pot", 1: "Started on the Christmas presents" };
-  const notes = ["Supermarket", "Market", "Corner shop", "Coffee", "Cinema", "Takeaway", "Present for mum", "Pub"];
+  const notes = ["Supermarket", "Market", "Farm shop", "Coffee", "Cinema", "Takeaway", "Present for mum", "Pub"];
 
   const existingMonths = (await api("GET", "budget_months")).map((m) => m.id);
   const lines = await api("GET", "budget_lines");
@@ -141,7 +142,8 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
         const date = `${m}-${String(Math.min(28, 3 + i * 7)).padStart(2, "0")}`;
         if (date > checkedIn) continue;
         const amount = pence((planned / shops) * (0.72 + wobble(ago * 60 + n * 9 + i) * 0.5));
-        await post("spends", { line_id: line.id, amount, note: name === "Groceries" ? notes[i % 3] : notes[3 + ((i + ago) % 5)], date });
+        await post("spends", { line_id: line.id, amount, note: name === "Groceries" ? notes[i % 3] : notes[3 + ((i + ago) % 5)], date,
+          ...(name === "Groceries" && { shop: sampleShop(notes[i % 3], ago * 5 + i) }) });
       }
     }
     // zero-amount starter lines left over in an existing month get removed
@@ -216,11 +218,19 @@ const MEALS = [
   ["breakfast", "🍳", "Eggs on toast", "Eggs\nBread", ""],
   ["breakfast", "🫐", "Yoghurt and berries", "Greek yoghurt\nBlueberries", ""],
 ];
+const STAPLES = "Milk\nEggs\nBread\nButter\n6 apples\nCoffee\nLoo roll";
+// A past food shop: that week's meals, moving along the list each time, and everything they needed.
+function sampleShop(store, week) {
+  const pick = (kind, n) => { const all = MEALS.filter((m) => m[0] === kind); return Array.from({ length: n }, (_, i) => all[(week * n + i) % all.length]); };
+  const meals = { dinner: pick("dinner", 5), lunch: pick("lunch", 2), breakfast: pick("breakfast", 2) };
+  return { store, meals: Object.fromEntries(Object.entries(meals).map(([kind, xs]) => [kind, xs.map(([, emoji, name]) => `${emoji} ${name}`)])),
+    items: shoppingList([...Object.values(meals).flat().map((m) => ({ ingredients: m[3] })), { ingredients: STAPLES }]).map(listItem) };
+}
 async function seedMeals(api, setSetting) {
   if ((await api("GET", "meals")).length) return;
   const ids = {};
   for (const [kind, emoji, name, ingredients, notes] of MEALS) ids[name] = (await api("POST", "meals", { kind, emoji, name, ingredients, notes })).id;
-  const staples = await api("POST", "meals", { name: "Every week", always: true, ingredients: "Milk\nEggs\nBread\nButter\n6 apples\nCoffee\nLoo roll" });
+  const staples = await api("POST", "meals", { name: "Every week", always: true, ingredients: STAPLES });
   await setSetting("demo-meals", [...Object.values(ids), staples.id]);
   await setSetting("meal-week", {
     ids: ["Spaghetti bolognese", "Roast chicken", "Fajitas", "Salmon and new potatoes", "Homemade pizza", "Tomato soup", "Chicken wraps", "Porridge", "Eggs on toast"].map((n) => ids[n]),

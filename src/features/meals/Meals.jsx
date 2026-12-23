@@ -1,12 +1,17 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowsRotateRight, ArrowUpRightFromSquare, BookOpen, Copy, Pin, PinFill, Plus, Shuffle, Xmark } from "@gravity-ui/icons";
+import { ArrowRight, ArrowsRotateRight, ArrowUpRightFromSquare, BookOpen, ChevronRight, Copy, Pin, PinFill, Plus, Shuffle, Xmark } from "@gravity-ui/icons";
 import { Button, Card, Input, toast } from "@heroui/react";
-import { aisleOf, AISLES, pickMeals, shoppingList } from "../../../shared/food.js";
+import { dateLabel } from "../../../shared/dates.js";
+import { aisleOf, AISLES, listItem, newlyGot, pickMeals, shoppingList } from "../../../shared/food.js";
+import { money } from "../../../shared/format.js";
 import { useEditor } from "../../components/FormModal.jsx";
 import { InfoTip } from "../../components/InfoTip.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { Empty } from "../../components/Section.jsx";
 import { useData } from "../../data.jsx";
+import { ShopForm } from "./ShopForm.jsx";
+import { useShops } from "./Shops.jsx";
 import { Check } from "../routine/Check.jsx";
 import { firstUrl, kindOf, KINDS, mealEmoji, MealForm } from "./parts.jsx";
 
@@ -14,7 +19,7 @@ const AISLE_EMOJI = { "Fruit & veg": "🥬", "Meat & fish": "🥩", "Dairy & egg
 function usePlan() {
   const { db, setting, setSetting } = useData();
   const stored = setting("meal-week", {});
-  const plan = { ids: [], pinned: [], got: [], extras: [], ...stored,
+  const plan = { ids: [], pinned: [], got: [], extras: [], shops: [], ...stored,
     counts: { dinner: stored.count ?? 7, lunch: 5, breakfast: 7, ...stored.counts } };
   const meals = db.meals.filter((m) => !m.always);
   const picked = plan.ids.map((id) => meals.find((m) => m.id === id)).filter(Boolean);
@@ -58,6 +63,12 @@ export default function Meals() {
   const aisles = AISLES.map((a) => [a, items.filter((i) => i.aisle === a)]).filter(([, xs]) => xs.length);
   const got = new Set(plan.got);
   const left = items.filter((i) => !got.has(i.key));
+  const [finishing, setFinishing] = useState(false);
+  const [last] = useShops();
+  const weekShops = db.spends.filter((s) => s.shop && plan.shops.includes(s.id));
+  const bought = newlyGot(items, got, weekShops);
+  const thisShop = { items: bought.map(listItem), // the week's meals go with its first shop, not with top-ups
+    meals: weekShops.length ? {} : Object.fromEntries(KINDS.map(([kind]) => [kind, picked.filter((m) => kindOf(m) === kind).map((m) => `${mealEmoji(m)} ${m.name}`)])) };
 
   // Each kind is picked on its own. Pinned meals stay; the rest are re-picked, avoiding this week's.
   // Shuffling only changes the meals: what's in the basket and the one-offs stay.
@@ -73,7 +84,7 @@ export default function Meals() {
   const shuffle = () => save(pickWeek());
   // A fresh week: new meals, nothing ticked, no one-offs. Pinned meals and the every-week things carry over.
   const nextWeek = () => {
-    save({ ...pickWeek(), got: [], extras: [] });
+    save({ ...pickWeek(), got: [], extras: [], shops: [] });
     const id = toast("New week started", { description: "Fresh meals, and the list is unticked", timeout: 8000,
       actionProps: { children: "Undo", variant: "secondary", onPress: () => { save(plan); toast.close(id); } } });
   };
@@ -171,16 +182,24 @@ export default function Meals() {
           <Card className="section p-4 sm:p-6 gap-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-medium">Shopping list</h2>
-              {left.length > 0 && <Button size="sm" variant="secondary" onPress={copy}><Copy className="size-4" />Copy</Button>}
+              <div className="flex items-center gap-2">
+                {left.length > 0 && <Button size="sm" variant="secondary" onPress={copy}><Copy className="size-4" />Copy</Button>}
+                {items.length > 0 && <Button size="sm" variant={bought.length ? "primary" : "secondary"} onPress={() => setFinishing(true)}>Finish shop</Button>}
+              </div>
             </div>
             {items.length > 0 && (
               <div className="flex flex-col gap-2">
-                <span className="text-sm text-muted tabular-nums">{left.length ? `${items.length - left.length} of ${items.length} in the basket` : "All got. Press Next week when you're ready to plan again"}</span>
+                <span className="text-sm text-muted tabular-nums">{left.length ? `${items.length - left.length} of ${items.length} in the basket` : bought.length ? "All got. Press Finish shop to log what it cost" : "All got. Press Next week when you're ready to plan again"}</span>
                 <div className="h-2 rounded-full bg-default overflow-hidden" role="progressbar" aria-label="Shopping list done"
                   aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${pct * 100}%` }} />
                 </div>
               </div>
+            )}
+            {last && (
+              <Link to="/meals/shops" className="-mt-2 self-start inline-flex items-center gap-0.5 text-sm text-muted hover:text-foreground">
+                Last shop {money(last.amount)}, {dateLabel(last.date)}<ChevronRight className="size-3.5" aria-hidden />
+              </Link>
             )}
             <form onSubmit={addExtra} className="flex gap-2">
               <Input name="extra" aria-label="Add a one-off item" placeholder="Add something just for this week" className="flex-1" />
@@ -210,6 +229,7 @@ export default function Meals() {
           </Card>
         </div>
       )}
+      {finishing && <ShopForm shop={thisShop} onSaved={(id) => save({ shops: [...plan.shops, id] })} onClose={() => setFinishing(false)} />}
       {ed.isOpen && <MealForm editing={ed.editing} onClose={ed.close} />}
     </>
   );

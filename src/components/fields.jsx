@@ -45,12 +45,12 @@ export function Pick({ label, value, onChange, options, hideLabel, className = "
 }
 
 // A field inside FormModal: plain named input so FormData picks it up.
-export function Field({ label, name, type = "text", defaultValue, required, hint, placeholder, min, step }) {
+export function Field({ label, name, type = "text", defaultValue, required, hint, placeholder, min, step, ...rest }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium">{label}</label>
-      <Input id={id} name={name} type={type} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder}
+      <Input {...rest} id={id} name={name} type={type} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder}
         min={min} step={step ?? (type === "number" ? "0.01" : undefined)} inputMode={type === "number" ? "decimal" : undefined} />
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </div>

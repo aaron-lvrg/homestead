@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@heroui/react";
-import { parseBankCsv } from "../../../shared/bankCsv.js";
+import { markLogged, parseBankCsv } from "../../../shared/bankCsv.js";
 import { dateLabel } from "../../../shared/dates.js";
 import { money, region, sum } from "../../../shared/format.js";
 import { inPeriod, periodLabel } from "../../../shared/paydays.js";
@@ -21,9 +21,8 @@ export function ImportCsv({ monthKey: key, groups }) {
       const monthFirst = new Intl.DateTimeFormat(region().locale).formatToParts(new Date(2026, 0, 31))[0].type === "month";
       const all = parseBankCsv(await file.text(), monthFirst);
       const inMonth = all.filter((r) => inPeriod(r.date, key));
-      const logged = new Set(db.spends.filter((x) => lineIds.has(x.line_id)).map((x) => `${x.date}|${Number(x.amount)}|${x.note}`));
       const first = groups.length === 1 ? groups[0][0].id : "";
-      setRows(inMonth.map((r) => { const dupe = logged.has(`${r.date}|${r.amount}|${r.note}`); return { ...r, dupe, to: dupe ? "" : first }; }));
+      setRows(markLogged(inMonth, db.spends.filter((x) => lineIds.has(x.line_id))).map((r) => ({ ...r, to: r.dupe ? "" : first })));
       if (!inMonth.length) setMsg(`Nothing spent between ${periodLabel(key)} in that file (it has ${all.length} spend${all.length === 1 ? "" : "s"} on other dates)`);
     } catch (e) { setMsg(e.message); }
   };
@@ -49,7 +48,7 @@ export function ImportCsv({ monthKey: key, groups }) {
               <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 border-b border-separator last:border-0">
                 <span className="min-w-0 flex-1 truncate">
                   <span className="tabular-nums text-xs text-muted mr-2">{dateLabel(r.date)}</span>{r.note || "Spend"}
-                  {r.dupe && <span className="text-xs text-muted"> · already logged</span>}
+                  {r.dupe && <span className="text-xs text-muted"> · {r.dupe}</span>}
                 </span>
                 <span className="tabular-nums">{money(r.amount)}</span>
                 <select aria-label={`Pot for ${r.note || "spend"} ${money(r.amount)}`} value={r.to}
