@@ -37,6 +37,9 @@ export function clientAddress(req) {
   return isPrivate && last ? last : direct;
 }
 
+// Text for a header, which can only hold plain letters. Emoji and accents go in encoded (RFC 2047), which ntfy reads back.
+export const headerText = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString("base64")}?=`);
+
 export async function readText(req, limit) {
   req.setEncoding?.("utf8"); // so a £ or an emoji split between two chunks is put back together
   let raw = "";

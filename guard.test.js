@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
-import { badAuthBody, clientAddress, crossSite, readText } from "./guard.js";
+import { badAuthBody, clientAddress, crossSite, headerText, readText } from "./guard.js";
 
 const req = (method, headers = {}, remoteAddress = "127.0.0.1") => ({ method, headers, socket: { remoteAddress } });
 const json = { "content-type": "application/json", "content-length": "5" };
@@ -37,4 +37,11 @@ test("characters split between two chunks survive", async () => {
   for (let i = 0; i < bytes.length; i += 7) chunks.push(bytes.subarray(i, i + 7));
   assert.equal(await readText(Readable.from(chunks, { objectMode: false }), 1e6), text);
   await assert.rejects(readText(Readable.from(chunks, { objectMode: false }), 10), { code: 413 });
+});
+
+test("a title with an emoji can go in a header", () => {
+  assert.equal(headerText("Homestead"), "Homestead");
+  const sent = headerText("🎉 Payday!");
+  assert.doesNotThrow(() => new Headers({ Title: sent }));
+  assert.equal(Buffer.from(sent.slice(10, -2), "base64").toString(), "🎉 Payday!");
 });

@@ -504,6 +504,33 @@ export function routineNudge(name, daily, set, today = isoDate()) {
   return { title: "🌙 Nearly there", body: `${hi}${what} still to tick off today.` };
 }
 
+// ---- which reminders each person gets ----
+// The reminders setting holds each person's own choices under "a" and "b". Before that there was one choice for the house
+// (still on the setting itself), which counts for whoever hasn't chosen. To-dos and bills start off, so an update adds no noise.
+export const REMINDERS = { checkin: true, payday: true, routine: true, todos: false, bills: false, backup: true };
+export const wantsReminder = (cfg, owner, kind) => cfg?.[owner]?.[kind] ?? cfg?.[kind] ?? REMINDERS[kind];
+
+// The one morning message: to-dos due today or overdue, and bills due tomorrow that aren't ticked off. Null if there are none.
+// owner: a person gets their own things and joint ones; "joint" gets only joint ones (for ntfy, which others may be able to read).
+export function morningNote({ owner, todos = [], bills = [], payments = [], today = isoDate(), amounts = true }) {
+  const mine = (r) => r.owner === owner || r.owner === "joint";
+  const open = todos.filter((t) => mine(t) && t.status !== "done" && t.due && t.due <= today).sort((x, y) => x.due.localeCompare(y.due));
+  const tomorrow = addDays(today, 1);
+  const due = bills.filter((b) => mine(b) && b.active && nextDue(b, tomorrow) === tomorrow
+    && !payments.some((p) => p.bill_id === b.id && p.due_date === tomorrow));
+  if (!open.length && !due.length) return null;
+  const price = (n) => (Number.isInteger(Number(n)) ? money0(n) : money(n));
+  const part = (label, names) => (names.length ? `${label}: ${listOf(names)}.` : "");
+  const body = [
+    part("Due today", open.filter((t) => t.due === today).map((t) => t.title)),
+    part("Overdue", open.filter((t) => t.due < today).map((t) => t.title)),
+    part("Tomorrow", due.map((b) => (amounts ? `${b.name} ${price(b.amount)}` : b.name))),
+  ].filter(Boolean).join(" ");
+  if (!due.length) return { title: open.length === 1 ? "A to-do for today" : `${open.length} to-dos for today`, body, path: "/todos" };
+  if (!open.length) return { title: due.length === 1 ? "A bill is due tomorrow" : `${due.length} bills are due tomorrow`, body, path: "/bills" };
+  return { title: "To-dos and bills", body, path: "/" };
+}
+
 // ---- bank CSV import (Friday check-in) ----
 // Plain CSV with quotes; the delimiter (comma, semicolon or tab) is guessed from the header line.
 export function parseCsv(text) {

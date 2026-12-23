@@ -21,7 +21,9 @@ It's a single small Node server and Postgres. There's no bank sync, no telemetry
 | **First-run welcome** | **Appearance** |
 | ![Welcome](docs/welcome.png) | ![Appearance settings](docs/appearance.png) |
 
-<img src="docs/phone-today.png" alt="Today on a phone" width="300">
+**Ask about your money and home**, using an AI model you choose. This one is running at home (Qwen 3 8B in Ollama).
+
+![Ask: a chat panel beside the Food shop page](docs/ask.png)
 
 *Screenshots use made-up demo data (`scripts/seed-demo.mjs`).*
 
@@ -52,9 +54,9 @@ It's a single small Node server and Postgres. There's no bank sync, no telemetry
 - **To-dos**: a shared drag-and-drop board (To do, Doing, Done).
 - **Your look**: light, dark or match the device, eight base colours that tint the whole app, a high contrast option, and comfy or compact density, chosen per device. An eye button hides every amount when someone's looking over your shoulder.
 - **Today**: an at-a-glance row (bills due this week, left to spend, net worth, routine streak), then both of your daily routines, your to-dos and the month's money jobs, and recent activity. Choose which sections show.
-- **Ask**: chat about your own numbers with an AI model you choose, including one running at home. Off until you set it up. See [Ask](#ask-your-own-ai-model).
+- **Ask**: chat about your money, meals, routine and to-dos with an AI model you choose, including one running at home. Off until you set it up. See [Ask](#ask-your-own-ai-model).
 - **Routine**: a daily baseline and weekly goals for each of you, with streaks.
-- **Reminders** as phone notifications (Web Push), with [ntfy](https://ntfy.sh) as an option: check-in day, payday, evening routine nudge.
+- **Reminders** as phone notifications (Web Push), with [ntfy](https://ntfy.sh) as an option: check-in day, payday, to-dos and bills that are due, an evening routine nudge, and backups that stop working. Each of you chooses which you get.
 - Built phone-first and installs as an app (PWA). Fonts are bundled, so your browser makes no requests to Google or anyone else. The server asks GitHub once a day for a newer version, which you can turn off (`UPDATE_CHECK=false`).
 
 Two people ("person 1" and "person 2", named in Settings) plus "joint" is built in. It works fine for one person too: just ignore the second.
@@ -173,7 +175,7 @@ A bill's `debt_id` can be the id of a `debt`, `mortgage` or `credit` account. Ea
 curl -H "Authorization: Bearer lb_..." https://budget.example.com/api/v1/summary
 ```
 
-**MCP** at `/api/mcp`, so Claude and other AI assistants can answer questions with your live numbers. It has tools for the summary, months, net worth, bills, pots and any table, plus create/update/delete for write keys. With Claude Code:
+**MCP** at `/api/mcp`, so Claude and other AI assistants can answer questions with your live numbers. It has tools for the summary, months, net worth, debts, bills, pots, food shop, routine, to-dos, goals, lists and any table, plus create/update/delete for write keys. With Claude Code:
 
 ```bash
 claude mcp add --transport http homestead https://budget.example.com/api/mcp --header "Authorization: Bearer lb_..."
@@ -183,15 +185,15 @@ Claude on claude.ai or the phone app can only reach it if the app is on the inte
 
 ## Ask: your own AI model
 
-Ask is a chat panel (a page on phones) that answers questions like "what bills are due this week?" or "when is the loan cleared if we pay £50 more?" from your live numbers. Set it up in **Settings → Data**, or with `AI_URL`, `AI_MODEL` and `AI_KEY`.
+Ask is optional, and everything else works without it. It's a chat panel (a page on phones) that answers questions like "what bills are due this week?" or "when is the loan cleared if we pay £50 more?" from your live numbers, and "what's for dinner this week?", "what do we still need from the shop?" or "what needs doing today?" from the rest of Homestead. Set it up in **Settings → Data**, or with `AI_URL`, `AI_MODEL` and `AI_KEY`.
 
 It works with anything that speaks the OpenAI chat format: [Ollama](https://ollama.com) (`http://<computer>:11434`), LM Studio (`http://<computer>:1234`), llama.cpp, vLLM and most paid services (use the address they give, such as `https://api.example.com/v1`).
 
 - The assistant is called Stead. You can rename it in **Settings → Data**.
-- **The model must support tools** (function calling), which is how it looks things up. Bigger models make fewer mistakes, so check anything important on the page it links to.
-- **Ollama**: set `OLLAMA_HOST=0.0.0.0` so Homestead can reach it from another computer or container, and `OLLAMA_CONTEXT_LENGTH=16384` or more, or it may forget the start of the question. Only do this on a network you trust, because Ollama has no password.
+- **The model must support tools** (function calling), which is how it looks things up. Answers are only as good as the model and what you've put in Homestead. Bigger models make fewer mistakes, but all of them make some, so check anything important on the page it links to.
+- **Ollama**: set `OLLAMA_HOST=0.0.0.0` so Homestead can reach it from another computer or container, and `OLLAMA_CONTEXT_LENGTH=16384` or more, or it forgets the start of the question and may make things up (its usual 4,096 is too small, and Homestead warns you). Only do this on a network you trust, because Ollama has no password.
 - **Homestead in Docker, model on the same computer**: use `http://host.docker.internal:11434`. The compose files here already allow it.
-- **Privacy**: a model on your own network keeps everything at home. A paid service sees your questions and the figures it looks up. Private lists and pots are never included, and chats aren't saved.
+- **Privacy**: a model on your own network keeps everything at home. A paid service sees your questions and the figures it looks up. Private lists and pots are never included, and chats are kept only in the browser you used (the last 20), not on the server or in backups.
 - It can only read. With sign-in off, anyone who can open Homestead can use it.
 
 ## Reverse proxy

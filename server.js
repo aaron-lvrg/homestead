@@ -17,8 +17,8 @@ import { AUTH_TABLES, setupAuth } from "./auth.js";
 import { publicApi } from "./api-v1.js";
 import { askApi } from "./ask.js";
 import { updateChecker } from "./update.js";
-import { HEADERS, badAuthBody, clientAddress, crossSite, readText } from "./guard.js";
-import { addDays, debtBalances, debtProblem, isoDate, monthKey, monthLabel, periodRange, region, routineNudge, rowProblem, setPayday, setRegion, tickSet } from "./src/calc.js";
+import { HEADERS, badAuthBody, clientAddress, crossSite, headerText, readText } from "./guard.js";
+import { addDays, backupProblem, debtBalances, debtProblem, isoDate, monthKey, monthLabel, morningNote, periodRange, region, routineNudge, rowProblem, setPayday, setRegion, tickSet, wantsReminder } from "./src/calc.js";
 
 pg.types.setTypeParser(1700, parseFloat); // numeric -> number
 pg.types.setTypeParser(1082, (v) => v); // date -> 'YYYY-MM-DD' string, no timezone shifts
@@ -180,7 +180,7 @@ const putSetting = (id, value) => db.query(
 
 async function ntfy(cfg, title, message, path = "/") {
   if (!/^https?:\/\/[^/]+\/[^/]+/.test(cfg?.url || "")) throw new Error("Set an ntfy topic address first, like https://ntfy.sh/your-topic");
-  const headers = { Title: title, Tags: "moneybag" };
+  const headers = { Title: headerText(title), Tags: "moneybag" };
   if (/^https?:\/\//.test(cfg.appUrl || "")) headers.Click = cfg.appUrl.replace(/\/$/, "") + path;
   const r = await fetch(cfg.url, { method: "POST", headers, body: message, signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error(`ntfy replied ${r.status}`);
@@ -207,51 +207,72 @@ async function push(subs, title, body, path = "/") {
   }
   return sent;
 }
-const subsFor = async (owner) => (await db.query("SELECT * FROM push_subs WHERE $1::text IS NULL OR owner = $1", [owner ?? null])).rows;
+const subsFor = async (owner) => (await db.query("SELECT * FROM push_subs WHERE owner = $1", [owner])).rows;
 
-// Everyone (or one person's phones), plus ntfy if a topic is set.
-async function notify(title, message, path = "/", owner = null) {
-  const cfg = await getSetting("reminders", {});
-  const sent = await push(await subsFor(owner), title, message, path);
-  if (!cfg.url || owner) return;
-  try { await ntfy(cfg, title, message, path); }
-  catch (e) { if (!sent) throw e; console.error("reminders:", e.message); } // tried again in five minutes, unless a phone already has it
-}
-
-// Runs every few minutes; "reminders-sent" remembers what already went out so nothing is sent twice.
+// Runs every few minutes. "reminders-sent" remembers what already went out, for each person and for ntfy, so nothing is sent twice.
+// If one of them can't be sent it's tried again next time, without repeating the others.
 async function checkReminders(now = new Date()) {
-  const cfg = { checkin: true, checkinDay: 5, time: "18:00", payday: true, routine: true, routineTime: "21:00", ...(await getSetting("reminders", {})) };
+  const cfg = { checkinDay: 5, ...(await getSetting("reminders", {})) };
+  const at = { checkin: cfg.time || "18:00", routine: cfg.routineTime || "21:00", morning: cfg.morningTime || "08:00" };
   setPayday(await getSetting("payday", { day: 1 }));
   setRegion(await getSetting("region", null));
   const sent = await getSetting("reminders-sent", {});
-  const today = isoDate(now);
-  const time = now.toTimeString().slice(0, 5);
-  let changed = false;
+  const today = isoDate(now), time = now.toTimeString().slice(0, 5), key = monthKey(now);
+  const once = async (id, mark, run) => {
+    if (sent[id] === mark) return;
+    try { await run(); } catch (e) { return console.error("reminders:", e.message); }
+    sent[id] = mark;
+    await putSetting("reminders-sent", sent);
+  };
+  const people = (kind) => ["a", "b"].filter((o) => wantsReminder(cfg, o, kind));
+  const tell = async (kind, mark, title, body, path) => { // the same message for everyone who wants this kind
+    if (sent[kind] === mark) return; // sent before each person had their own mark
+    for (const o of people(kind)) await once(`${kind}-${o}`, mark, async () => push(await subsFor(o), title, body, path));
+    if (cfg.url && people(kind).length) await once(`${kind}-ntfy`, mark, () => ntfy(cfg, title, body, path));
+  };
+
   // Check-in day: only if it hasn't been done in the last 6 days
-  const lastCheckin = (await getSetting("checkin-last", "")) || "";
-  if (cfg.checkin && now.getDay() === Number(cfg.checkinDay) && time >= (cfg.time || "18:00") && sent.checkin !== today) {
-    if (lastCheckin < addDays(today, -6)) await notify(`${region().uk ? "💷" : "💰"} Money check-in time`, "Grab a cuppa and run through this week's spending together. Ten minutes and you're done.", "/checkin");
-    sent.checkin = today; changed = true;
-  }
-  const key = monthKey(now);
-  if (cfg.payday && periodRange(key).start === today && time >= "08:00" && sent.payday !== key) {
-    await notify("🎉 Payday!", `${monthLabel(key)} starts today. Set up the budget, then move money into the joint account and pots.`, "/budget");
-    sent.payday = key; changed = true;
-  }
-  // Nightly: each person whose baseline isn't all ticked gets a nudge on their own phone
-  if (cfg.routine && time >= (cfg.routineTime || "21:00")) {
-    const people = await getSetting("people", {});
-    const { rows: daily } = await db.query("SELECT id, name FROM routine_items WHERE active AND per = 'day' ORDER BY sort");
-    for (const owner of ["a", "b"]) {
-      if (!daily.length || sent[`routine-${owner}`] === today) continue;
-      const { rows: ticks } = await db.query( // enough history to count a long streak
-        "SELECT item_id, owner, to_char(date, 'YYYY-MM-DD') AS date FROM routine_ticks WHERE owner = $1 AND date > $2::date - 400", [owner, today]);
-      const msg = routineNudge(people[owner], daily, tickSet(ticks, owner), today);
-      if (msg) await push(await subsFor(owner), msg.title, msg.body, "/");
-      sent[`routine-${owner}`] = today; changed = true;
+  if (now.getDay() === Number(cfg.checkinDay) && time >= at.checkin && ((await getSetting("checkin-last", "")) || "") < addDays(today, -6))
+    await tell("checkin", today, `${region().uk ? "💷" : "💰"} Money check-in time`, "Grab a cuppa and run through this week's spending together. Ten minutes and you're done.", "/checkin");
+
+  if (time >= at.morning) {
+    if (periodRange(key).start === today)
+      await tell("payday", key, "🎉 Payday!", `${monthLabel(key)} starts today. Set up the budget, then move money into the joint account and pots.`, "/budget");
+
+    // To-dos and bills, as one message each. Marked as done even with nothing to say, so something added at noon doesn't set it off
+    const [todos, bills, payments] = (await Promise.all(["todos", "bills", "bill_payments"].map((t) => db.query(`SELECT * FROM ${t} ORDER BY created_at`)))).map((r) => r.rows);
+    const note = (owner, who, amounts) => morningNote({ owner, today, amounts, payments, todos: who("todos") ? todos : [], bills: who("bills") ? bills : [] });
+    for (const o of ["a", "b"]) await once(`morning-${o}`, today, async () => {
+      const m = note(o, (kind) => wantsReminder(cfg, o, kind), true);
+      if (m) await push(await subsFor(o), m.title, m.body, m.path);
+    });
+    if (cfg.url) await once("morning-ntfy", today, async () => {
+      const m = note("joint", (kind) => people(kind).length > 0, false); // a shared topic: joint things only, and no amounts
+      if (m) await ntfy(cfg, m.title, m.body, m.path);
+    });
+
+    // Backups: once when they stop working, then weekly until they're back
+    const problem = backupProblem(await getSetting("backup-status", null), now);
+    const last = sent["backup-since"];
+    if (!problem && last) { delete sent["backup-since"]; await putSetting("reminders-sent", sent); }
+    if (problem) {
+      const mark = last && today < addDays(last, 7) ? last : today;
+      if (mark !== last) { sent["backup-since"] = mark; await putSetting("reminders-sent", sent); }
+      await tell("backup", mark, "Backups need a look", `${problem}. Settings shows what went wrong.`, "/settings?tab=data");
     }
   }
-  if (changed) await putSetting("reminders-sent", sent);
+
+  // Nightly: each person whose baseline isn't all ticked gets a nudge on their own phone
+  if (time >= at.routine && people("routine").length) {
+    const names = await getSetting("people", {});
+    const { rows: daily } = await db.query("SELECT id, name FROM routine_items WHERE active AND per = 'day' ORDER BY sort");
+    if (daily.length) for (const o of people("routine")) await once(`routine-${o}`, today, async () => {
+      const { rows: ticks } = await db.query( // enough history to count a long streak
+        "SELECT item_id, owner, to_char(date, 'YYYY-MM-DD') AS date FROM routine_ticks WHERE owner = $1 AND date > $2::date - 400", [o, today]);
+      const msg = routineNudge(names[o], daily, tickSet(ticks, o), today);
+      if (msg) await push(await subsFor(o), msg.title, msg.body, "/");
+    });
+  }
 }
 setInterval(() => checkReminders().catch((e) => console.error("reminders:", e.message)), 5 * 60 * 1000);
 

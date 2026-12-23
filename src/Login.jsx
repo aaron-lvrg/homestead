@@ -1,4 +1,5 @@
 // Sign-in gate, for every install unless it's switched off or from before sign-in was on (see auth.js); then the app renders straight away.
+import { forgetChats } from "./chats.js";
 import { useEffect, useState } from "react";
 import { Button, Input, Spinner } from "@heroui/react";
 import { Mark } from "./ui.jsx";
@@ -14,7 +15,7 @@ export const post = async (path, body) => {
   if (!r.ok) throw new Error(data.message || data.error || `Sign-in failed (${r.status})`);
   return data;
 };
-export const signOut = async () => { await post("sign-out", {}).catch(() => {}); window.location.reload(); };
+export const signOut = async () => { await post("sign-out", {}).catch(() => {}); forgetChats(); window.location.reload(); }; // whoever signs in next on this browser shouldn't read your chats
 
 export default function AuthGate({ children }) {
   const [state, setState] = useState(null); // { cfg, ok }

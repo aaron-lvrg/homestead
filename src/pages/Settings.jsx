@@ -3,11 +3,11 @@ import { Button, Card, Input, Tabs, toast } from "@heroui/react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowDownToLine, Copy } from "@gravity-ui/icons";
 import { useData } from "../data.jsx";
-import { DAYS, DEFAULT_REGION, addMonths, dateLabel, isCalendarMonths, isoDate, money, monthKey, paydayFor, periodLabel } from "../calc.js";
+import { DAYS, DEFAULT_REGION, addMonths, dateLabel, isCalendarMonths, isoDate, money, monthKey, paydayFor, periodLabel, wantsReminder } from "../calc.js";
 import { MAKE_ACCOUNT, post, signOut } from "../Login.jsx";
 import { ColorField, CommitInput, DataTable, FilterTabs, PageHeader, Pick, Reveal, SettingRow, Toggle, confirmDelete, setLook, useLook } from "../ui.jsx";
 import { BackupStatus, VersionStatus, useSystem } from "../system.jsx";
-import { DEFAULT_NAME, useAssistantName } from "./Ask.jsx";
+import { DEFAULT_NAME, clearChats, useAssistantName } from "./Ask.jsx";
 import { currentSub, pushSupported, sendTest, turnOff, turnOn } from "../push.js";
 
 // One group of settings: its name and what it's for on the left, the controls on the right. Stacked on phones,
@@ -31,6 +31,8 @@ export default function Settings() {
   const rem = setting("reminders", {});
   const { system, refresh } = useSystem();
   const setRem = (patch) => setSetting("reminders", { ...rem, ...patch });
+  const [whose, setWhose] = useState(() => (readMe() === "b" ? "b" : "a")); // starts on whoever this phone belongs to
+  const remind = (kind) => ({ checked: wantsReminder(rem, whose, kind), onChange: (on) => setRem({ [whose]: { ...rem[whose], [kind]: on } }) });
   const [testResult, setTestResult] = useState(null);
   const sendNtfyTest = async () => {
     setTestResult(null);
@@ -103,15 +105,25 @@ export default function Settings() {
         </Tabs.Panel>
         <Tabs.Panel id="reminders" className={panel}>
         <ThisPhone />
-        <Group title="Reminders" description="What gets sent, and when">
+        <Group title="Reminders" description={`Choose for each of you. The times are the same for ${people.a} and ${people.b}`}>
+          <FilterTabs label="Whose reminders" value={whose} onChange={setWhose} options={["a", "b"].map((o) => [o, people[o]])} />
           <div className="flex flex-col">
             <Toggle label={`Check-in on ${DAYS[rem.checkinDay ?? 5]}s`} hint="Skipped if you've already done it that week"
-              checked={rem.checkin !== false} onChange={(checkin) => setRem({ checkin })}
+              {...remind("checkin")}
               end={<input type="time" aria-label="Check-in reminder time" className="picker" value={rem.time || "18:00"} onChange={(e) => setRem({ time: e.target.value })} />} />
-            <Toggle label="Routine nudge" hint="Only to whoever hasn't ticked off all of today's baseline"
-              checked={rem.routine !== false} onChange={(routine) => setRem({ routine })}
+            <Toggle label="Routine nudge" hint="Only if today's baseline isn't all ticked off"
+              {...remind("routine")}
               end={<input type="time" aria-label="Routine reminder time" className="picker" value={rem.routineTime || "21:00"} onChange={(e) => setRem({ routineTime: e.target.value })} />} />
-            <Toggle label="Payday morning" hint="A nudge to move the month's money" checked={rem.payday !== false} onChange={(payday) => setRem({ payday })} />
+            <div className="flex items-center gap-4 pt-5 pb-1">
+              <h3 className="flex-1 text-sm font-medium text-muted">In the morning</h3>
+              <input type="time" aria-label="Morning reminder time" className="picker" value={rem.morningTime || "08:00"} onChange={(e) => setRem({ morningTime: e.target.value })} />
+            </div>
+            <div className="flex flex-col pt-2">
+              <Toggle label="To-dos" hint={`Due today or overdue: ${people[whose]}'s and joint ones`} {...remind("todos")} />
+              <Toggle label="Bills" hint={`The day before one is due: ${people[whose]}'s and joint ones`} {...remind("bills")} />
+              <Toggle label="Payday" hint="A nudge to move the month's money" {...remind("payday")} />
+              <Toggle label="Backup problems" hint="If there hasn't been a good backup for two days" {...remind("backup")} />
+            </div>
           </div>
         </Group>
         <Group title="Delivery" description="Only needed if notifications aren't arriving, or you use ntfy">
@@ -127,7 +139,7 @@ export default function Settings() {
               <div className="flex flex-col gap-3 mt-3">
                 <CommitInput label="ntfy topic address" value={rem.url} placeholder="https://ntfy.sh/pick-a-long-private-name"
                   onCommit={(url) => setRem({ url: url.trim() })} />
-                <span className="text-xs text-muted">Check-in and payday reminders also go to this topic. Anyone who knows a public ntfy.sh topic can read it.</span>
+                <span className="text-xs text-muted">Gets what either of you has turned on, except the routine nudge. Only joint to-dos and bills are sent, without amounts, because anyone who knows a public ntfy.sh topic can read it.</span>
                 <div className="flex items-center gap-3">
                   <Button variant="secondary" size="sm" isDisabled={!rem.url} onPress={sendNtfyTest}>Send a test</Button>
                   {testResult && <span className={`text-sm ${testResult.ok ? "text-success" : "text-danger"}`}>{testResult.text}</span>}
@@ -220,7 +232,7 @@ export function Paydays() {
   );
 }
 
-// Notifications are per phone: each one says whose it is, so the routine nudge only goes to that person.
+// Notifications are per phone: each one says whose it is, so it only gets the reminders that person chose.
 const readMe = () => { try { return localStorage.getItem("this-phone") || ""; } catch { return ""; } };
 function ThisPhone() {
   const { people } = useData();
@@ -431,8 +443,8 @@ function AiModel() {
     if (saved) { setAi(saved); setForm(null); window.dispatchEvent(new Event("system-changed")); }
   };
   const remove = async () => {
-    if (!(await confirmDelete("Remove this model?", "The Ask page goes from the menu. Nothing else changes.", "Remove"))) return;
-    if (await call("/api/ask", "DELETE")) { setAi({ on: false }); window.dispatchEvent(new Event("system-changed")); }
+    if (!(await confirmDelete("Remove this model?", "The Ask button goes, and so do the chats saved in this browser. Nothing else changes.", "Remove"))) return;
+    if (await call("/api/ask", "DELETE")) { clearChats(); setAi({ on: false }); window.dispatchEvent(new Event("system-changed")); }
     else toast.danger("Couldn't remove the model. Try again");
   };
   if (!ai) return null;
@@ -440,7 +452,7 @@ function AiModel() {
   const where = (home, url) => (home ? "On your own network, so your figures stay at home"
     : `${host(url)} is outside your network. It sees your questions and the figures it looks up`);
   return (
-    <Group title={`${name} (your own AI model)`} description="Chat about your numbers with a model you choose. It can look things up but never change them, and private lists and pots stay locked">
+    <Group title={`${name} (your own AI model)`} description="Optional: everything in Homestead works without it. Chat about your home and money with a model you choose. It can look things up but never change them, and private lists and pots stay locked">
       {!form && (
         <div className="flex flex-col">
           {ai.on ? (
@@ -476,7 +488,7 @@ function AiModel() {
                 : <label className="flex flex-col gap-1.5 text-sm font-medium">Model
                     <Input value={form.model} onChange={(e) => change({ model: e.target.value })} placeholder="Its exact name" autoCapitalize="none" spellCheck={false} />
                   </label>}
-              <p className="text-xs text-muted">It needs to support tools (also called function calling), which is how it looks up your figures.</p>
+              <p className="text-xs text-muted">It needs to support tools (also called function calling), which is how it looks up your figures. Answers are only as good as the model and what you've put in Homestead, and even a good one gets things wrong sometimes.</p>
               <p className={`text-xs ${form.found.home ? "text-muted" : "text-warning"}`}>{where(form.found.home, form.found.url)}.</p>
             </>
           )}

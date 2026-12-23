@@ -1,7 +1,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { askApi, calculate, cleanArgs, modelAddress, shrink, staysHome, withoutThinking } from "./ask.js";
+import { askApi, calculate, cleanArgs, modelAddress, settleOwner, shrink, staysHome, withoutThinking } from "./ask.js";
 import { hideFigures } from "./src/figures.js";
 
 const servers = [];
@@ -15,6 +15,7 @@ const sse = (res, deltas) => { res.writeHead(200, { "content-type": "text/event-
 async function setup(script, { settings = {}, env = {} } = {}) {
   const seen = [], ran = [], store = { people: { a: "Alex", b: "Sam" }, ...settings };
   const model = await listen(async (req, res) => {
+    if (req.url === "/api/ps") return send(res, 404, {}); // only Ollama has this
     if (req.method === "GET") { seen.push({ path: req.url, auth: req.headers.authorization }); return send(res, 200, { data: [{ id: "zeta" }, { id: "alpha" }] }); }
     const body = await readJson(req);
     seen.push({ path: req.url, auth: req.headers.authorization, body });
@@ -38,14 +39,23 @@ test("looks something up, then answers from it", async () => {
     (res) => sse(res, [{ content: "Let me look" }, { tool_calls: [toolCall("get_summary", "{\"own")] }, { tool_calls: [{ index: 0, function: { arguments: "er\":\"Sam\"}" } }] }]),
     (res) => sse(res, [{ content: "You have " }, { content: "£42" }, { content: " left" }]),
   ]);
-  const events = await t.chat("How much is left?");
+  const events = await t.chat("How much does Sam have left?");
   assert.deepEqual(t.ran, [["get_summary", { owner: "b" }]]); // Sam is person b
-  assert.deepEqual(events.filter((e) => e.type === "lookup"), [{ type: "lookup", label: "Today's numbers", to: "/" }]);
+  assert.deepEqual(events.filter((e) => e.type === "lookup"), [{ type: "lookup", label: "Today's numbers, Sam only", to: "/" }]);
   assert.equal(events.filter((e) => e.type === "text").at(-1).text, "You have £42 left");
   assert.equal(events.at(-1).type, "done");
   const second = t.seen[1].body.messages;
   assert.deepEqual(second.at(-1), { role: "tool", tool_call_id: "c1", content: "{\"left\":42}" });
   assert.equal(t.seen[0].auth, "Bearer sekrit");
+});
+
+test("figures given without looking are sent back once", async () => {
+  const guess = (res) => sse(res, [{ content: "About £500" }]);
+  const t = await setup([guess, (res) => sse(res, [{ tool_calls: [toolCall("get_summary", "{}")] }]), (res) => sse(res, [{ content: "£42" }])]);
+  assert.equal((await t.chat("How much?")).at(-2).text, "£42");
+  const stubborn = await setup([guess]);
+  assert.equal((await stubborn.chat("How much?")).at(-2).text, "About £500"); // the page says nothing was looked up
+  assert.equal(stubborn.seen.length, 2);
 });
 
 test("two lookups at once, even from a server that numbers them both 0", async () => {
@@ -108,6 +118,14 @@ test("errors say what to do", async () => {
   assert.equal((await none.call("POST", "", { messages: [{ role: "user", content: "hi" }] })).status, 409);
 });
 
+test("asks for no thinking out loud, and copes with a server that doesn't know the setting", async () => {
+  const picky = (res, body) => ("reasoning_effort" in body ? send(res, 400, { error: { message: "Unknown parameter: reasoning_effort" } }) : sse(res, [{ content: "I can't change that" }]));
+  const t = await setup([picky]);
+  assert.equal((await t.chat("hi")).at(-2).text, "I can't change that");
+  assert.equal((await t.chat("hi")).at(-2).text, "I can't change that");
+  assert.deepEqual(t.seen.map((x) => x.body.reasoning_effort), ["none", undefined, undefined]); // remembered the second time
+});
+
 test("pressing Stop stops the model too", async () => {
   let gone;
   const closed = new Promise((r) => { gone = r; });
@@ -167,8 +185,63 @@ test("sums, arguments and long lists", () => {
   assert.equal(withoutThinking("Hi <thi"), "Hi ");
 });
 
+test("one person or joint money only when the question says so", () => {
+  const people = { a: "Alex", b: "Sam" }, who = (owner, ...q) => settleOwner({ owner, month: "2026-12" }, people, q).args.owner;
+  assert.equal(who("joint", "When will our debts be cleared?"), undefined);
+  assert.equal(who("a", "What's my net worth?"), undefined); // it can't know who's asking
+  assert.match(settleOwner({ owner: "a" }, people, ["my debts"]).note, /whole household/);
+  assert.equal(who("joint", "What's in the joint account?"), "joint");
+  assert.equal(who("joint", "What does Sam earn?"), "b");
+  assert.equal(who("b", "What does Sam's car cost?", "And when is it cleared?"), "b");
+  assert.equal(who("b", "the same again"), undefined); // "same" isn't Sam
+  assert.deepEqual(settleOwner({ month: "2026-12" }, people, ["hi"]), { args: { month: "2026-12" } });
+});
+
 test("hiding amounts covers a model's answer", () => {
   assert.equal(hideFigures("You owe £16,000.50. That's 1,200 less than in 2026, over 3 bills."), "You owe £••••. That's £•••• less than in 2026, over 3 bills.");
   assert.equal(hideFigures("12.50 or 300 pounds or £5k or 16000 by 23 Dec 2026"), "£•••• or £•••• or £•••• or £•••• by 23 Dec 2026");
   assert.equal(hideFigures("Costs 40 kr", "kr"), "Costs kr••••");
+});
+
+test("made-up answers with no figures in them are sent back too", async () => {
+  const t = await setup([(res) => sse(res, [{ content: "Lasagne on Monday" }]), (res) => sse(res, [{ tool_calls: [toolCall("get_summary", "{}")] }]), (res) => sse(res, [{ content: "Soup" }])]);
+  assert.equal((await t.chat("What's for dinner?")).at(-2).text, "Soup");
+});
+
+test("saying it can't change things isn't sent back", async () => {
+  const t = await setup([(res) => sse(res, [{ content: "I can't log spending. Use the Weekly check-in page" }])]);
+  await t.chat("Log £20");
+  assert.equal(t.seen.length, 1);
+});
+
+test("lookups are trimmed for small models", () => {
+  const history = Array.from({ length: 40 }, (_, i) => ({ value: i }));
+  const out = JSON.parse(shrink({ id: "x", empty: null, at: new Date("2026-12-23T10:00:00Z"), history }, new Set(["id"]))).data;
+  assert.deepEqual([out.id, "empty" in out, out.at, out.history.length, out.history.at(-1).value], [undefined, false, "2026-12-23", 12, 39]);
+});
+
+test("says when Ollama's memory is set too small, once a chat", async () => {
+  let size = 4096;
+  const ollama = await listen(async (req, res) => (req.url === "/api/ps" ? send(res, 200, { models: [{ name: "m:latest", context_length: size }] }) : sse(res, [{ content: "Hello" }])));
+  const t = await setup([], { settings: { ai: { url: `${ollama}/v1`, model: "m" } } });
+  assert.match((await t.chat("Hi")).find((e) => e.type === "note").text, /4096 tokens.*OLLAMA_CONTEXT_LENGTH/);
+  assert.equal((await t.chat("Hi", { role: "assistant", content: "Hello" }, "And?")).some((e) => e.type === "note"), false);
+  size = 16384;
+  assert.equal((await t.chat("Hi")).some((e) => e.type === "note"), false);
+});
+
+test("a long chat sends the newest part, and the whole question", async () => {
+  const t = await setup([(res) => sse(res, [{ content: "I can't change that" }])]);
+  const old = Array.from({ length: 9 }, (_, i) => [`question ${i}`, { role: "assistant", content: "x".repeat(3000) }]).flat(), last = "y".repeat(7000);
+  await t.chat(...old, last);
+  const sent = t.seen[0].body.messages.slice(1);
+  assert.equal(sent.at(-1).content, last);
+  assert.equal(sent[0].role, "user");
+  const earlier = sent.slice(0, -1).reduce((n, m) => n + m.content.length, 0);
+  assert.ok(earlier > 3000 && earlier <= 6000, String(earlier));
+});
+
+test("a first guess is never shown", async () => {
+  const t = await setup([(res) => sse(res, [{ content: "Eggs, milk" }]), (res) => sse(res, [{ tool_calls: [toolCall("get_summary", "{}")] }]), (res) => sse(res, [{ content: "Soup" }])]);
+  assert.doesNotMatch(JSON.stringify(await t.chat("What do we need?")), /Eggs/);
 });

@@ -30,7 +30,13 @@ The app is now called **Homestead** (it was Life Budget), with a new logo and a 
 - Routine: a year heatmap for each person. A streak now counts any day with something ticked, not only full days.
 
 **Ask**
-- Meet Stead, who answers questions about your own numbers using an AI model you choose: one running at home (Ollama, LM Studio) or a paid service. It opens in a panel beside whatever page you're on, or as its own page on phones. Each answer lists what it looked up. You can give it another name. It can't change anything, and it's off until you set it up in **Settings → Data**.
+- Meet Stead, who answers questions about your money, food shop, routine, to-dos, goals and lists using an AI model you choose: one running at home (Ollama, LM Studio) or a paid service. It opens in a panel beside whatever page you're on, or as its own page on phones. Each answer lists what it looked up. Your last 20 chats are kept in that browser, so you can pick one up again. You can give it another name. It can't change anything, and it's off until you set it up in **Settings → Data**.
+
+**Reminders**
+- Each of you now chooses your own reminders in **Settings → Reminders**. What you'd already turned on or off stays that way for both of you until one of you changes it.
+- New: one morning message with to-dos that are due and bills due tomorrow. Both start off, so turn on the ones you want.
+- New: a reminder if backups stop working. This one starts on.
+- ntfy only gets joint to-dos and bills, without amounts.
 
 **Look and feel**
 - One design in eight base colours, light or dark, with high contrast and compact options. It replaces the old styles, fonts and accent colours.
@@ -56,6 +62,7 @@ The app is now called **Homestead** (it was Life Budget), with a new logo and a 
 - Restoring a large backup file no longer garbles the odd £ sign, accent or emoji.
 - Homestead keeps running when the database restarts.
 - Phones no longer get the same reminder every five minutes while ntfy can't be reached.
+- Check-in and payday reminders reach ntfy. Their emoji used to stop them being sent, though the test message worked.
 - Two people can't both make the first account by pressing the button together.
 - Restoring a backup works when a budget line is linked to a pot.
 - Ticking a bill again just after unticking it no longer fails.

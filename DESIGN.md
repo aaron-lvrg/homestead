@@ -55,7 +55,7 @@ We also borrowed the page layout from their live demo (demo.mercury.com). The co
 - Settings: the name and a plain sentence on the left, the controls on the right, never wider than 36rem. Stacked on phones. A table goes under its heading instead, at full width.
 - Switchers and tabs stay on one row. If they don't fit on a phone they swipe sideways.
 - `SettingRow` for anything with a button: name and hint on the left, one small button on the right. Extra fields open underneath.
-- Ask is a conversation, not a page of sections: questions in a soft box on the right, answers as plain text, what was looked up as small links under them, and the box to type in fixed at the bottom. On desktop it's a 380px panel on the right that stays open between pages: the page makes room from 1536px, and below that the panel goes over it. On phones it's a page. Either way it opens from the chat button in the top bar, not the menu.
+- Ask is a conversation, not a page of sections: questions in a soft box on the right, answers as plain text under the assistant's name and the logo mark, what was looked up as small links under them, and the box to type in fixed at the bottom. On desktop it's a 380px panel on the right that stays open between pages: the page makes room from 1536px, and below that the panel goes over it. On phones it's a page. Either way it opens from the chat button in the top bar, not the menu.
 - `Toggle` for on and off, `FilterTabs` for a few choices, `.picker` on dropdowns and time boxes. No bare browser controls, and no `window.confirm`: use `confirmDelete`.
 
 ## Messages

@@ -4,7 +4,7 @@
 // Both need an API key (Settings -> API): "Authorization: Bearer lb_..." or "X-API-Key: lb_...".
 // Read keys can only read; write keys can also create, change and delete. Private lists and pots stay locked.
 // The spec is at /api/v1/openapi.json (no key needed; it holds no data).
-import { ACCOUNT_TYPES, FREQUENCIES, FREQUENCY_HELP, addDays, billMonthly, daysBetween, accountPaydown, addMonths, inNetWorthView, payoff, isoDate, latestBalance, monthKey, monthLabel, netWorthSeries, nextDue, periodRange, potBalance,
+import { ACCOUNT_TYPES, FREQUENCIES, FREQUENCY_HELP, addDays, billMonthly, daysBetween, accountPaydown, addMonths, inNetWorthView, payoff, isoDate, latestBalance, monthKey, monthLabel, netWorthSeries, nextDue, periodRange, potBalance, AISLES, aisleOf, dayScore, goalStatus, shoppingList, streak, tickSet, weekCount, weekStart,
   monthsTo, region, setCheckinDay, setPayday, setRegion, sum, isDebt } from "./src/calc.js";
 import { activeAccounts, billGroup, lineActual, monthBills, monthBreakdown, monthTotals, netWorthNow, netWorthParts, paidAmount, planPots, shareWeight, visibleFor, weeklyPots } from "./src/money.js";
 
@@ -61,9 +61,13 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
   async function months({ owner } = {}) {
     const { db: d, setting } = await load();
     const visible = visibleFor(owner), weight = shareWeight(d, setting, owner);
-    return d.budget_months.map((m) => m.id).sort().map((key) => {
+    const all = d.budget_months.map((m) => m.id).sort().map((key) => {
       const t = monthTotals(d, visible, key, weight);
       return { ...period(key), income: r2(t.income), planned_out: r2(t.plannedOut), actual_out: r2(t.actualOut) };
+    });
+    return all.map((m, i) => { // said in words, because "is 3,845 more than 3,852?" is just the kind of thing a model gets wrong
+      const by = i && r2(m.actual_out - all[i - 1].actual_out);
+      return { ...m, finished: m.end < isoDate(), ...(i && { actual_out_vs_previous: by ? `${Math.abs(by)} ${by < 0 ? "less" : "more"} than ${all[i - 1].label}` : `the same as ${all[i - 1].label}` }) };
     });
   }
 
@@ -88,6 +92,14 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     };
   }
 
+  // From the last figure before 1 January, or the first one since
+  const sinceNewYear = (h, accounts, balances) => {
+    const start = `${isoDate().slice(0, 4)}-01-01`, from = h.findLast((x) => x.date <= start) ?? h[0], to = h.at(-1);
+    if (!from || !to || from === to) return null;
+    const added = accounts.filter((a) => { const own = balances.filter((b) => b.account_id === a.id); return own.length && own.every((b) => b.date > from.date); }).map((a) => a.name);
+    return { from: from.value, from_date: from.date, to: to.value, to_date: to.date, change: r2(to.value - from.value),
+      ...(added.length && { note: `Not all of this is growth: ${added.join(", ")} ${added.length > 1 ? "were" : "was"} only added to Homestead after ${from.date}. Say so` }) };
+  };
   async function netWorth({ owner } = {}) {
     const { db: d } = await load();
     const visible = visibleFor(owner);
@@ -99,6 +111,8 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
       full_net_worth_parts: netWorthParts(d, accounts, pots).map((p) => ({ part: p.id, label: p.label, value: r2(p.value) })),
       accounts: accounts.map((a) => { const b = latestBalance(d.account_balances, a.id);
         return { id: a.id, name: a.name, type: a.type, owner: a.owner, debt: isDebt(a.type), in_net_worth: inNetWorthView(a, "savings"), in_full_net_worth: inNetWorthView(a, "everything"), balance: r2(b?.balance), as_of: b?.date ?? null }; }),
+      net_worth_change_this_year: sinceNewYear(history("savings"), visible(d.accounts).filter((a) => !a.archived && inNetWorthView(a, "savings")), d.account_balances),
+      full_net_worth_change_this_year: sinceNewYear(history("everything"), visible(d.accounts).filter((a) => !a.archived && inNetWorthView(a, "everything")), d.account_balances),
       history: history("savings"), full_history: history("everything"),
     };
   }
@@ -119,7 +133,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
       const balance = potBalance(d.pot_entries, p.id), months = p.target > 0 ? monthsTo(balance, p.target, p.monthly, p.rate) : null;
       return { id: p.id, name: p.name, owner: p.owner, balance: r2(balance), target: r2(p.target),
         monthly: r2(p.monthly), monthly_from_budget: !!p.monthly_from_budget, interest_rate: p.rate ?? null, held_in_account: p.held_in ?? null,
-        progress: p.target > 0 ? r2(balance / p.target) : null, months_to_target: months === Infinity ? null : months, private: p.private };
+        still_needed: p.target > 0 ? r2(Math.max(0, p.target - balance)) : null, progress: p.target > 0 ? r2(balance / p.target) : null, months_to_target: months === Infinity ? null : months, private: p.private };
     });
   }
 
@@ -131,9 +145,88 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     return activeAccounts(d, visibleFor(owner)).filter((a) => isDebt(a.type)).map((a) => {
       const last = latestBalance(d.account_balances, a.id), owed = Number(last?.balance ?? 0);
       const payment = a.payment != null ? Number(a.payment) : accountPaydown(d.account_balances, a.id); // set, or how fast it's been falling
+      const now = payoff(owed, payment, a.apr), faster = more ? payoff(owed, (payment || 0) + more, a.apr) : null;
       return { name: a.name, type: a.type, owner: a.owner, owed: r2(owed), as_of: last?.date ?? null, interest_rate: a.apr ?? null, monthly_payment: r2(payment),
-        cleared: plan(payoff(owed, payment, a.apr)), ...(more && { with_extra: { extra_a_month: more, cleared: plan(payoff(owed, (payment || 0) + more, a.apr)) } }) };
+        cleared: plan(now), ...(more && { with_extra: { extra_a_month: more, cleared: plan(faster), months_sooner: now && faster ? now.months - faster.months : null,
+          interest_saved: now && faster ? r2(now.interest - faster.interest) : null } }) };
     });
+  }
+
+  // What a one-off cost would leave, in each of the places it could come from
+  async function afford({ amount, owner } = {}) {
+    const cost = Number(amount);
+    if (!(cost > 0)) throw Object.assign(new Error("amount must be a number above 0"), { status: 400 });
+    const s = await summary({ owner }), n = (x) => x.toFixed(2).replace(/\.00$/, "");
+    const from = [["this month's spending pots", s.left_to_spend.total], ["income not planned for anything this month", s.this_month.unplanned], ["savings pots", s.in_savings_pots]]
+      .map(([place, now]) => ({ place, now, after: r2(now - cost), enough: now >= cost }));
+    const yes = from.filter((f) => f.enough), no = from.filter((f) => !f.enough);
+    return { cost, from, answer: [yes.length && `Yes, from ${yes.map((f) => `${f.place} (${n(f.after)} left after)`).join(" or ")}.`,
+      no.length && `${yes.length ? "Not" : "No, not"} from ${no.map((f) => `${f.place} (${n(-f.after)} short)`).join(" or ")}.`].filter(Boolean).join(" ") };
+  }
+
+  // This week's meals and the shopping list, put together as the Food shop page does it
+  async function foodShop({ item } = {}) {
+    const { db: d, setting } = await load();
+    const plan = { ids: [], got: [], extras: [], ...setting("meal-week", {}) };
+    const meals = d.meals.filter((m) => !m.always), picked = plan.ids.map((id) => meals.find((m) => m.id === id)).filter(Boolean);
+    const got = new Set(plan.got), items = shoppingList([...picked, ...d.meals.filter((m) => m.always), { ingredients: plan.extras.join("\n") }]);
+    const name = (i) => (i.qty === 1 ? i.name : `${r2(i.qty)} ${i.name}`), left = items.filter((i) => !got.has(i.key));
+    const word = String(item ?? "").trim().toLowerCase().replace(/s$/, "");
+    // "do we need milk?" gets a straight answer. Anything not on the list gets the whole list: models put "food" or "dinner" here too
+    const hits = word ? items.filter((i) => i.key.includes(word)) : [];
+    if (hits.length) return { answer: hits.map((i) => (got.has(i.key) ? `${name(i)}: already got, no need to buy` : `${name(i)}: still to buy`)).join(". ") };
+    return { note: "Meals are picked for the week, not for a set day",
+      meals_this_week: Object.fromEntries(["breakfast", "lunch", "dinner"].map((k) => [k, picked.filter((m) => (m.kind || "dinner") === k).map((m) => m.name)])
+        .map(([k, xs]) => [`${xs.length} ${k}${xs.length === 1 ? "" : k === "lunch" ? "es" : "s"}`, xs])),
+      still_to_buy_count: left.length, still_to_buy: Object.fromEntries(AISLES.map((a) => [a, left.filter((i) => aisleOf(i.name) === a).map(name)]).filter(([, xs]) => xs.length)),
+      already_got_no_need_to_buy: items.filter((i) => got.has(i.key)).map(name) };
+  }
+  async function savedMeals() {
+    const { db: d } = await load();
+    return { note: "Every saved meal, NOT what is planned for this week (that is get_food_shop)", saved_meals: d.meals.filter((m) => !m.always).map((m) => ({ name: m.name, for: m.kind || "dinner", ingredients: m.ingredients.split("\n").map((l) => l.trim()).filter(Boolean).join(", "), ...(m.notes && { notes: m.notes }) })) };
+  }
+
+  async function routine({ owner } = {}) {
+    const { db: d, setting, people } = await load();
+    const today = isoDate(), items = d.routine_items.filter((i) => i.active).sort((a, b) => a.sort - b.sort);
+    const daily = items.filter((i) => i.per === "day"), weekly = items.filter((i) => i.per === "week"), checkin = setting("checkin-last", "");
+    return { today, week_started: weekStart(today), people: (["a", "b"].includes(owner) ? [owner] : ["a", "b"]).map((o) => {
+      const set = tickSet(d.routine_ticks, o), done = (i) => set.has(`${i.id}|${today}`), run = streak(daily, set, today);
+      return { who: people[o], done_today: daily.filter(done).map((i) => i.name), not_done_today: daily.filter((i) => !done(i)).map((i) => i.name),
+        streak_days: run.days, streak_includes_today: run.today,
+        full_days_in_last_7: Array.from({ length: 7 }, (_, n) => addDays(today, -n)).filter((x) => dayScore(daily, set, x) === 1).length,
+        weekly_goals: weekly.map((i) => { const n = weekCount(i, set, today, checkin); return { name: i.name, done_this_week: n, target: i.target, still_to_do: Math.max(0, i.target - n) }; }) };
+    }) };
+  }
+
+  const GOAL_STATE = { done: "done", ready: "the money is saved", "on-track": "on track", behind: "behind", "no-date": "no date set", "no-target": "no amount set", "no-pot": "no savings pot linked, so nothing is counted as saved" };
+  async function goals() {
+    const { db: d } = await load();
+    return d.goals.map((g) => {
+      const pot = d.pots.find((p) => p.id === g.pot_id && !p.locked), saved = pot ? potBalance(d.pot_entries, pot.id) : 0;
+      const s = goalStatus(g, saved, pot?.monthly ?? 0, isoDate(), pot?.rate), state = !pot && ["behind", "on-track"].includes(s.state) ? "no-pot" : s.state;
+      return { name: g.name, category: g.category, target: r2(g.target), target_date: g.target_date ?? null, status: GOAL_STATE[state], ...(pot && { savings_pot: pot.name, saved: r2(saved), still_needed: r2(Math.max(0, g.target - saved)), saving_a_month: r2(pot.monthly) }),
+        ...(s.needMonthly != null && { needed_a_month: r2(s.needMonthly), months_left: s.monthsLeft }), notes: g.notes || null };
+    });
+  }
+
+  // Gift, holiday and other spending lists. Private ones are left out.
+  async function shoppingLists({ owner } = {}) {
+    const { db: d } = await load();
+    return visibleFor(owner)(d.lists).filter((l) => !l.locked && !l.archived).map((l) => {
+      const items = d.list_items.filter((i) => i.list_id === l.id), cost = (i) => Number(i.price) * (i.quantity || 1), total = (xs) => r2(xs.reduce((n, i) => n + cost(i), 0));
+      const out = (i) => ({ name: i.quantity > 1 ? `${i.quantity} x ${i.name}` : i.name, [i.quantity > 1 ? "cost_for_all" : "cost"]: r2(cost(i)), ...(i.notes && { notes: i.notes }) });
+      const bought = items.filter((i) => i.bought), left = items.filter((i) => !i.bought), budget = Number(l.budget);
+      return { name: l.name, budget: budget > 0 ? r2(budget) : null, spent: total(bought), still_to_buy_cost: total(left), total_cost: total(items),
+        ...(budget > 0 && { budget_left_after_everything: r2(budget - total(items)) }), still_to_buy: left.map(out), bought: bought.map(out) };
+    });
+  }
+
+  async function todos({ owner } = {}) {
+    const { db: d, people } = await load();
+    const today = isoDate();
+    const open = visibleFor(owner)(d.todos).filter((t) => t.status !== "done").map((t) => ({ title: t.title, status: t.status, who: people[t.owner] ?? "both", due: t.due ?? null, overdue: !!t.due && t.due < today, notes: t.notes || null }));
+    return { today, open_count: open.length, open };
   }
 
   // ---- raw tables ----
@@ -182,16 +275,25 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     { name: "get_summary", run: summary, inputSchema: obj(ownerArg),
       description: "Headline numbers right now: net_worth (savings and investments) and its last change, full_net_worth (that plus pensions, property and vehicles, minus loans and mortgages; can be negative), money left to spend this pay period, bills due in the next 7 days, this month's income vs planned spending, savings pots and debts. Also says who people 'a' and 'b' are. Start here." },
     { name: "list_budget_months", run: months, inputSchema: obj(ownerArg),
-      description: "Every month that has a budget, with income, planned spending and actual spending. Months run payday to payday when a payday is set." },
+      description: "Every month that has a budget, with income, planned spending, actual spending and how that compares with the month before. A month that isn't finished has only part of its spending. Months run payday to payday when a payday is set." },
     { name: "get_month", run: month, inputSchema: obj({ month: { type: "string", description: "YYYY-MM, e.g. 2026-12. Defaults to the current pay period" }, ...ownerArg }),
       description: "One month's budget in detail: every line with planned, actual and the difference (positive = under budget), bills due that month and whether they came out, and totals by group (needs, wants, savings). Line and bill amounts are in full; for one person, totals count each joint row at that row's share (0-1)." },
     { name: "get_net_worth", run: netWorth, inputSchema: obj(ownerArg),
-      description: "Net worth now and its history by date, both ways. now/history: savings and investments minus credit cards, leaving out pensions, property, vehicles, loans and mortgages. full_net_worth/full_history: everything owned minus everything owed (can be negative), with full_net_worth_parts adding up to it. Also every account's latest balance; debts are flagged, and their balance is what's owed as a positive number." },
+      description: "Net worth now and its history by date, both ways. now/history: savings and investments minus credit cards, leaving out pensions, property, vehicles, loans and mortgages. net_worth_change_this_year and full_net_worth_change_this_year have the change since 1 January, or since the first figure if that's later. full_net_worth/full_history: everything owned minus everything owed (can be negative), with full_net_worth_parts adding up to it. Also every account's latest balance; debts are flagged, and their balance is what's owed as a positive number." },
     { name: "get_upcoming_bills", run: upcomingBills, inputSchema: obj({ days: { type: "number", description: "How far ahead, default 30" }, ...ownerArg }),
       description: "Bills and subscriptions due in the next N days, plus what all active bills cost per month on average." },
-    { name: "get_pots", run: pots, inputSchema: obj(ownerArg), description: "Savings pots with balance, target, monthly top-up (and whether the budget sets it), interest rate (% a year), progress (0-1) and months to reach the target." },
+    { name: "get_pots", run: pots, inputSchema: obj(ownerArg), description: "Savings pots (holiday, car, emergency fund and so on) with balance, target, still_needed to reach it, monthly top-up (and whether the budget sets it), interest rate (% a year), progress (0-1) and months to reach the target." },
     { name: "get_debts", run: debts, inputSchema: obj({ extra: { type: "number", description: "An extra amount paid each month on top of the usual payment, to see how much sooner each debt clears" }, ...ownerArg }),
       description: "Loans, mortgages and credit cards: what's owed, the monthly payment, when each will be cleared and the interest still to pay. Use extra for \"what if we paid X more a month\": it goes on each debt separately. cleared is null when the payment is missing or doesn't cover the interest." },
+    { name: "check_affordable", run: afford, inputSchema: obj({ amount: { type: "number", description: "What it costs" }, ...ownerArg }, ["amount"]),
+      description: "Only for buying something when the question gives its price. Says which places have enough for it (this month's spending pots, income not planned for anything, savings pots) and what would be left: answer has the conclusion, so repeat that. Not for savings targets: use get_pots." },
+    { name: "get_todos", run: todos, inputSchema: obj(ownerArg), description: "The to-do list: everything not done yet, who it's for, when it's due and whether it's overdue." },
+    { name: "get_food_shop", run: foodShop, inputSchema: obj({ item: { type: "string", description: "One ingredient, only when the question names it (milk). Leave out for dinners or the whole list" } }),
+      description: "What's for dinner: this week's breakfasts, lunches and dinners, what's still to buy at the supermarket (by aisle) and what's already got. For grocery money, use get_summary." },
+    { name: "get_saved_meals", run: savedMeals, inputSchema: obj({}), description: "Every meal the household has saved, with its ingredients and recipe notes. For what goes in a meal, or ideas for what to cook. Not this week's plan: use get_food_shop." },
+    { name: "get_routine", run: routine, inputSchema: obj(ownerArg), description: "Habits and routine for each person: what's done and not done today, the streak in days, and weekly goals (like exercise 3 times a week) with how many are left." },
+    { name: "get_goals", run: goals, inputSchema: obj({}), description: "Life and money goals: target, date, how much is saved, whether it's on track, and what's needed a month to get there." },
+    { name: "get_lists", run: shoppingLists, inputSchema: obj(ownerArg), description: "Shopping lists with a budget, such as Christmas presents or holiday spending: what's bought, what's still to buy, costs and what's left of the budget. Not the food shop: use get_food_shop." },
     { name: "query_table", run: ({ table, filters, from, to, limit }) => list(table, { filters, from, to, limit }),
       inputSchema: obj({ table: { type: "string", enum: TABLES }, filters: { type: "object", description: "Column equals value, e.g. {\"month\":\"2026-12\"}" },
         from: { type: "string", description: "YYYY-MM-DD, for tables with a date" }, to: { type: "string" }, limit: { type: "number", description: "Only the newest N rows" } }, ["table"]),
