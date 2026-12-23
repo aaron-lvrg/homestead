@@ -1,0 +1,319 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+/* Homestead theme: one look, tinted by a base colour (Settings, Appearance). See DESIGN.md.
+   Every neutral is the same lightness in every base colour; only the hue (--h) and how strong the tint is (--c) change.
+   Overrides HeroUI's variables (unlayered, so they win). */
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", var(--font-sans); /* titles and big figures only */
+  --font-mono: var(--font-sans); /* figures use tabular-nums instead of a mono face */
+  --color-accent-ink: var(--accent-ink);
+}
+
+:root,
+.light,
+[data-theme="light"] {
+  --h: 256; --c: 1;             /* navy, the default */
+  --background: oklch(0.96 calc(0.008 * var(--c)) var(--h));
+  --foreground: oklch(0.216 calc(0.038 * var(--c)) var(--h));
+  --surface: oklch(0.985 calc(0.004 * var(--c)) var(--h));
+  --overlay: #ffffff;
+  --muted: oklch(0.512 calc(0.032 * var(--c)) var(--h));
+  --default: oklch(0.931 calc(0.0115 * var(--c)) var(--h));
+  --default-foreground: var(--foreground);
+  --accent: #1a7db5;
+  --accent-foreground: #ffffff;
+  --accent-ink: #136a9c;        /* the accent, dark enough for text */
+  --success: #1b6e49;
+  --success-foreground: #ffffff;
+  --warning: #8f4c00;
+  --warning-foreground: #ffffff;
+  --danger: #a8242d;
+  --danger-foreground: #ffffff;
+  --separator: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --border: color-mix(in oklab, var(--foreground) 14%, transparent);
+  --field-background: #ffffff;
+  --field-foreground: var(--foreground);
+  --field-border: var(--border);
+  --field-border-width: 1px;
+  --field-shadow: none;
+  --surface-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 5%, transparent);
+  --overlay-shadow: 0 16px 40px -12px color-mix(in oklab, var(--foreground) 25%, transparent);
+  --focus: var(--accent);
+  --radius: 4px;              /* multiplied per size: rounded-2xl is 8px, rounded-3xl is 12px */
+  --field-radius: 8px;
+}
+
+.dark,
+[data-theme="dark"] {
+  --background: oklch(0.195 calc(0.034 * var(--c)) var(--h));
+  --foreground: oklch(0.969 calc(0.008 * var(--c)) var(--h));
+  --surface: oklch(0.224 calc(0.038 * var(--c)) var(--h)); /* only just off the page */
+  --overlay: oklch(0.286 calc(0.048 * var(--c)) var(--h));
+  --muted: oklch(0.711 calc(0.032 * var(--c)) var(--h));
+  --default: oklch(0.306 calc(0.051 * var(--c)) var(--h));
+  --accent: #3aa6e0;
+  --accent-foreground: #04121d;
+  --accent-ink: #7cc6ef;
+  --success: #4fd08a;
+  --success-foreground: #10221a;
+  --warning: #f3b04a;
+  --warning-foreground: #1d1406;
+  --danger: #ff6b70;
+  --danger-foreground: #1f0a0b;
+  --field-background: oklch(0.229 calc(0.04 * var(--c)) var(--h));
+  --surface-shadow: none;
+  --overlay-shadow: 0 20px 48px rgb(0 0 0 / 0.5);
+}
+
+/* The other base colours: a hue, how strongly it tints, and its accent. Warm hues tint less, or they turn brown */
+:root[data-base="teal"]           { --h: 190; --c: 0.8; --accent: #14807a; --accent-foreground: #ffffff; --accent-ink: #127a72; }
+:root[data-base="teal"].dark      { --accent: #5fd6cc; --accent-foreground: #04201d; --accent-ink: #8be5dd; }
+:root[data-base="green"]          { --h: 155; --c: 0.7; --accent: #2a7a44; --accent-foreground: #ffffff; --accent-ink: #2a7a44; }
+:root[data-base="green"].dark     { --accent: #78d493; --accent-foreground: #08200f; --accent-ink: #a0e3b3; }
+:root[data-base="violet"]         { --h: 295; --c: 1; --accent: #7a55d6; --accent-foreground: #ffffff; --accent-ink: #6a43c9; }
+:root[data-base="violet"].dark    { --accent: #b9a0ff; --accent-foreground: #160c2e; --accent-ink: #cdbbff; }
+:root[data-base="rose"]           { --h: 5; --c: 0.7; --accent: #c43d5a; --accent-foreground: #ffffff; --accent-ink: #b3304d; }
+:root[data-base="rose"].dark      { --accent: #ff8aa0; --accent-foreground: #2a0a12; --accent-ink: #ffb0bf; }
+:root[data-base="tangerine"]      { --h: 50; --c: 0.5; --accent: #f2894b; --accent-foreground: #2a1608; --accent-ink: #a34c16; }
+:root[data-base="tangerine"].dark { --accent: #ff9d5c; --accent-foreground: #24120a; --accent-ink: #ffb27f; }
+:root[data-base="gold"]           { --h: 85; --c: 0.5; --accent: #e0a92e; --accent-foreground: #261a02; --accent-ink: #80600a; }
+:root[data-base="gold"].dark      { --accent: #f2c75c; --accent-foreground: #261a02; --accent-ink: #f6d88c; }
+:root[data-base="graphite"]       { --h: 265; --c: 0.2; --accent: #5b6170; --accent-foreground: #ffffff; --accent-ink: #3f4450; }
+:root[data-base="graphite"].dark  { --accent: #b8bdc9; --accent-foreground: #15171c; --accent-ink: #cfd3dc; }
+
+/* High contrast (a switch in Appearance): black and white with strong outlines, whatever the base colour */
+:root[data-contrast="high"] {
+  --background: #ffffff; --foreground: #000000; --surface: #ffffff;
+  --muted: #3a3a3a; --default: #ebebeb;
+  --separator: rgb(0 0 0 / 0.3); --border: rgb(0 0 0 / 0.55); --field-border: rgb(0 0 0 / 0.7);
+  --surface-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.7);
+  --success: #12663f; --warning: #8a4300; --danger: #b0001c;
+}
+:root[data-contrast="high"].dark {
+  --background: #000000; --foreground: #ffffff; --surface: #0b0b0b; --overlay: #141414;
+  --muted: #d0d0d0; --default: #1f1f1f;
+  --separator: rgb(255 255 255 / 0.35); --border: rgb(255 255 255 / 0.55);
+  --field-background: #000000; --field-border: rgb(255 255 255 / 0.7);
+  --surface-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.6);
+  --success: #6ee7a8; --warning: #ffc266; --danger: #ff8a8f;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+}
+/* a faint light from the top of the screen at night, like the bank apps */
+.dark:not([data-contrast="high"]) body { background: radial-gradient(90% 50% at 50% -10%, oklch(0.305 calc(0.06 * var(--c)) var(--h)), transparent 70%) fixed, var(--background); }
+
+.button--primary {
+  --button-bg: var(--accent);
+  --button-bg-hover: color-mix(in oklab, var(--accent) 88%, var(--foreground));
+  --button-bg-pressed: color-mix(in oklab, var(--accent) 80%, var(--foreground));
+  --button-fg: var(--accent-foreground);
+}
+/* a see-through tint, so the one solid button stands out */
+.button--secondary {
+  --button-fg: var(--foreground);
+  --button-bg: color-mix(in oklab, var(--muted) 16%, transparent);
+  --button-bg-hover: color-mix(in oklab, var(--muted) 26%, transparent);
+  --button-bg-pressed: color-mix(in oklab, var(--muted) 32%, transparent);
+}
+.button { border-radius: var(--pill); font-weight: 500; }
+/* 40px tall with 15px text; 44px on touch screens. Small ones (size="sm") keep HeroUI's 32px */
+.button:not(.button--sm, .button--lg) { height: 2.5rem; padding-inline: 1.25rem; font-size: 0.9375rem; }
+.button--icon-only:not(.button--sm, .button--lg) { width: 2.5rem; padding: 0; }
+.input { min-height: 2.5rem; } /* level with a button beside it */
+@media (pointer: coarse) {
+  .button:not(.button--sm, .button--lg), .input { height: 2.75rem; }
+  .button--icon-only:not(.button--sm, .button--lg) { width: 2.75rem; }
+}
+/* HeroUI pins a toast's icon to the top but centres its text, so they drift apart once there's an Undo button or a second line */
+.toast__indicator, .toast__action { align-self: center; }
+/* Dropdowns and time boxes: the browser's own, dressed like the text fields */
+.picker { height: 2.5rem; max-width: 100%; padding-inline: 0.75rem; border: 1px solid var(--border); border-radius: var(--field-radius); background-color: var(--field-background); color: var(--field-foreground); font-size: 0.875rem; transition: border-color 150ms; }
+.picker:hover { border-color: color-mix(in oklab, var(--foreground) 28%, transparent); }
+.picker:focus-visible, .toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+select.picker { appearance: none; padding-right: 2.25rem; background-repeat: no-repeat; background-position: right 0.75rem center; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%238a8f98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); }
+.picker option { background: var(--overlay); color: var(--foreground); }
+/* On/off switch (Toggle in ui.jsx): a checkbox underneath */
+.toggle { appearance: none; position: relative; flex-shrink: 0; width: 2.5rem; height: 1.5rem; border-radius: var(--pill); background: color-mix(in oklab, var(--foreground) 22%, transparent); cursor: pointer; transition: background-color 200ms; }
+.toggle::before { content: ""; position: absolute; top: 3px; left: 3px; width: calc(1.5rem - 6px); height: calc(1.5rem - 6px); border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: translate 220ms var(--glide); }
+.toggle:checked { background: var(--accent); }
+.toggle:checked::before { translate: 1rem 0; background: var(--accent-foreground); }
+@media (pointer: coarse) { .picker { height: 2.75rem; } }
+b, strong { font-weight: 500; }
+
+/* ---- Shared rules, see DESIGN.md ----
+   HeroUI's own greys for table headers and the picked tab, taken from the theme instead */
+:root {
+  --pill: 999px;
+  --surface-secondary: color-mix(in oklab, var(--default) 60%, var(--surface));
+  --surface-tertiary: var(--default);
+  --segment: var(--surface);
+}
+.dark { --segment: color-mix(in oklab, var(--foreground) 14%, var(--default)); }
+.tabs__list-container { border-radius: 10px; }
+.tabs__indicator { border-radius: 7px; }
+/* The one switcher (FilterTabs in ui.jsx), same shape as the page tabs. Always one row: it swipes sideways when it runs out of room */
+.segments { position: relative; isolation: isolate; display: flex; gap: 2px; width: fit-content; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 4px; background: var(--default); border-radius: 10px; }
+.segments::-webkit-scrollbar { display: none; }
+.segments > button { flex-shrink: 0; height: 2rem; padding-inline: 0.875rem; border-radius: 7px; font-size: 0.875rem; white-space: nowrap; color: var(--muted); transition: color 200ms, scale 200ms var(--glide); }
+.segments > button:active { scale: 0.97; }
+/* the sliding highlight; FilterTabs sets where it goes */
+.segments::before { content: ""; position: absolute; z-index: -1; top: 0; left: 0; translate: var(--thumb, 0 0); width: var(--thumb-w, 0); height: var(--thumb-h, 0); border-radius: 7px; background: var(--segment); }
+.segments[data-ready]::before { transition: translate 280ms var(--glide), width 280ms var(--glide), height 280ms var(--glide); }
+/* phone menu: always one row, long names cut short */
+.menu-people .segments { width: 100%; }
+.menu-people .segments > button { flex: 1 1 auto; min-width: 0; padding-inline: 0.5rem; overflow: hidden; text-overflow: ellipsis; }
+.segments > button:hover { color: var(--foreground); }
+.segments > button[aria-checked="true"] { color: var(--foreground); font-weight: 500; }
+.segments > button:focus-visible { outline: 2px solid var(--focus); }
+/* <Meta>: a dot before every item but the first one showing. sm:hidden items are phone only */
+.meta-item { display: inline-flex; align-items: center; gap: 0.375rem; }
+.meta-item + .meta-item::before { content: "·"; }
+@media (min-width: 40rem) {
+  .meta-item:has(> .sm\:hidden) { display: none; }
+  .meta-item:first-child:has(> .sm\:hidden) + .meta-item::before { content: none; }
+}
+/* The one marker shape: legend and owner dots, transaction icons, ticks, colour pickers. A share of its size, so it looks the same tiny or big */
+.swatch { border-radius: 28%; }
+/* The one headline figure: stat cards, charts, pots, debts */
+.figure { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.card { border-radius: 12px; }
+.modal__dialog { border-radius: 16px; }
+h1, h2, .section-title { font-family: var(--font-display); letter-spacing: 0; }
+.tabular-nums, .font-mono { font-variant-numeric: tabular-nums; }
+
+/* The one earned glow: a routine card once everything on it is ticked. Kept soft. */
+.card.stat-lead {
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--accent) 12%, var(--surface)), var(--surface) 70%);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent), var(--surface-shadow);
+}
+
+/* The sidebar sits on the page colour, so the page and menu read as one surface */
+/* names fade in as the sidebar opens */
+aside .menu-label { animation: menu-label 250ms ease-out; }
+@keyframes menu-label { from { opacity: 0; } }
+.sidebar-tint { background: var(--background); }
+
+/* Sticky top bars: the page background, a little see-through for the blur */
+.top-wash { background: color-mix(in oklab, var(--background) 86%, transparent); }
+
+/* ---- Motion, see DESIGN.md ----
+   --glide is for things that move or open, --settle for things that arrive */
+:root { --glide: cubic-bezier(0.32, 0.72, 0, 1); --settle: cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* rows you tap give a little */
+.press { transition: color 150ms, background-color 150ms, scale 200ms var(--glide); }
+.press:active { scale: 0.985; }
+/* a tick draws itself, only when you tick it (useJustDone) */
+@keyframes tick-pop { from { transform: scale(0.8); opacity: 0.6; } }
+.tick-pop { animation: tick-pop 220ms var(--settle); }
+@keyframes tick-draw { from { stroke-dashoffset: 1; } }
+.tick-draw { stroke-dasharray: 1; animation: tick-draw 280ms 40ms var(--settle) backwards; }
+/* <Reveal>: opens under its row */
+@layer components { .reveal { display: grid; } } /* layered, so sm:hidden can still hide it */
+.reveal { grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 260ms var(--glide), opacity 200ms, visibility 260ms; }
+.reveal[data-open="true"] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.reveal > div { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
+/* <details> the same way, in browsers that can */
+:root { interpolate-size: allow-keywords; }
+details::details-content { height: 0; opacity: 0; overflow: clip; transition: height 260ms var(--glide), opacity 200ms, content-visibility 260ms allow-discrete; }
+details[open]::details-content { height: auto; opacity: 1; }
+
+/* Charts: quiet labels */
+.recharts-cartesian-axis-tick-value { font-variant-numeric: tabular-nums; }
+.recharts-wrapper, .recharts-surface { outline: none; }
+/* chart headline figures fade up when the hovered point changes */
+@keyframes chart-figure { from { opacity: 0; transform: translateY(3px); } }
+.chart-figure { animation: chart-figure 200ms ease-out; }
+@keyframes chart-pulse { 0%, 100% { transform: scale(1); opacity: 0.22; } 50% { transform: scale(1.6); opacity: 0.08; } }
+.chart-pulse { transform-box: fill-box; transform-origin: center; animation: chart-pulse 1.6s ease-in-out infinite; }
+@keyframes funnel-in { from { opacity: 0; transform: scaleY(0.6); } }
+.funnel-in { transform-origin: center; animation: funnel-in 450ms ease-out; }
+/* A day's routine finished: a light sweeps along the bar once */
+@keyframes bar-sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.bar-sweep { background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%); background-size: 200% 100%; animation: bar-sweep 900ms var(--settle) 200ms both; }
+/* Something just got done (the week's check-in): fades and rises a few pixels */
+@keyframes moment-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+.moment-in { animation: moment-in 320ms var(--settle); }
+/* Changing page (or tab): the page fades up and its figures and sections follow one after another, all within half a second */
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
+.page-in { animation: page-in 240ms var(--settle); }
+.page-in :is(.section, .stat) { animation: page-in 320ms var(--settle) backwards; }
+.page-in :is(.section, .stat):nth-child(2) { animation-delay: 40ms; }
+.page-in :is(.section, .stat):nth-child(3) { animation-delay: 80ms; }
+.page-in :is(.section, .stat):nth-child(n + 4) { animation-delay: 120ms; }
+/* amounts hidden or shown: a quick cross-fade, no entrance */
+@keyframes swap-in { from { opacity: 0.4; } }
+.swap-in { animation: swap-in 200ms ease-out; }
+/* light to dark, or a new base colour: everything changes at once (applyLook) */
+:root[data-switching] *, :root[data-switching] *::before, :root[data-switching] *::after { transition: none !important; }
+/* anyone who asked their device for less motion gets none of it */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::details-content { animation: none !important; transition: none !important; }
+}
+
+/* Phones: iOS zooms the page into any field with text under 16px, so fields stay at 16px on touch screens */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+}
+
+/* Stat cards (Today): on phones one swipeable row (the next card peeks in so it's clear there's more), the grid from sm up */
+@media (max-width: 639px) {
+  main:not(.flat) .stat-row {
+    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin: -6px -0.75rem; padding: 6px 0.75rem; scroll-padding-inline: 0.75rem; /* matches main's phone padding (px-3) */
+  }
+  main:not(.flat) .stat-row::-webkit-scrollbar { display: none; }
+  main:not(.flat) .stat-row > :not(.contents), .stat-row > .contents > * { flex: 0 0 72%; scroll-snap-align: start; }
+}
+
+/* ---- Flat pages: everywhere but Today. Sections sit on the page with a thin line above them, not in boxes.
+   Cards are only for one thing you can open: a pot, a goal, a debt, a list. */
+.flat .section { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; padding: 1.25rem 0 0; border-top: 1px solid var(--separator); --surface: var(--background); }
+.flat .section-title { font-size: 1.125rem; }
+.flat .gap-6:has(> .section) { gap: 2rem; }
+.flat .grid.gap-6:has(> .section) { column-gap: 3rem; }
+/* Settings: what it is on the left, the controls on the right, at a width that suits them */
+@media (min-width: 64rem) { .flat .settings-group { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 36rem); column-gap: 4rem; padding-top: 1.75rem; } }
+/* the page's number, big, with the others small beside it */
+.flat .stat-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem 3rem; }
+.flat .stat { background: transparent; box-shadow: none; border-radius: 0; padding: 0; overflow: visible; }
+.flat .stat .figure { order: 1; font-size: 1.25rem; line-height: 1.3; }
+.flat .stat .stat-hint { order: 2; margin: 0; padding: 0; max-width: 13rem; }
+.flat .stat:first-child { margin-right: 1rem; }
+.flat .stat:first-child .figure { font-size: 2.75rem; line-height: 1.1; letter-spacing: -0.03em; }
+/* the chart repeats the big number until you point at it, so it's smaller */
+.flat .chart-figure { font-size: 1.25rem; }
+@media (max-width: 639px) {
+  .flat .stat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .flat .stat:first-child { grid-column: 1 / -1; margin: 0; }
+}
+
+/* Tables: a quiet heading row over a line, no filled bar */
+.table-root--secondary .table__column { background: transparent; border-radius: 0 !important; border-bottom: 1px solid var(--separator); }
+
+/* Hide amounts (the eye in the top bar): money() prints dots; the boxes you type amounts into blur until you're in them */
+:root[data-hide="on"] input:is([type="number"], [inputmode="decimal"]):not(:focus) { filter: blur(6px); }
+
+/* Compact density: Tailwind's spacing and text sizes are in rem, so a smaller root size tightens the whole app at once.
+   ponytail: sizes written in px (a few headings and labels) don't shrink; fine for now. Form fields keep 16px on phones. */
+:root[data-density="compact"] { font-size: 14px; }
+
+/* Phones: a page's buttons stay on one row, sharing it when they fit and swiping when they don't. The main one comes first */
+@media (max-width: 639px) {
+  .page-actions { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
+  .page-actions::-webkit-scrollbar { display: none; }
+  .page-actions:has(> .segments) { flex-wrap: wrap; } /* a switcher and a year: two rows, so neither hides */
+  .page-actions > * { flex: 1 0 auto; }
+  .page-actions > .button--primary { order: -1; }
+}
+
+/* Phones: tighter gaps between the page's cards and sections, so more fits on screen */
+@media (max-width: 639px) { main .gap-6 { gap: 0.75rem; } main .gap-8 { gap: 1rem; } }

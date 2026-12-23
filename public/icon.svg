@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The mark: the two of you, in the default person colours, under one roof.
+       Content stays inside the maskable safe zone (the middle 80%), so phones can crop it to any shape.
+       The browser tab icon is redrawn in your own chosen colours by the app (see markIcon in App.jsx).
+       After a change, remake the PNGs: rsvg-convert -w 192 public/icon.svg -o public/icon-192.png (also 512, and 180 for apple-touch-icon). -->
+  <rect width="512" height="512" fill="#1b1d23"/>
+  <g transform="translate(49.6 58.2) scale(8.6)">
+    <path d="M7 24 L24 9 L41 24" fill="none" stroke="#f1f2f5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="10.5" y="27" width="12" height="12" rx="3.4" fill="#5b7fa6"/>
+    <rect x="25.5" y="27" width="12" height="12" rx="3.4" fill="#c8553d"/>
+  </g>
+</svg>
