@@ -141,9 +141,11 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
       for (let i = 0; i < shops; i++) {
         const date = `${m}-${String(Math.min(28, 3 + i * 7)).padStart(2, "0")}`;
         if (date > checkedIn) continue;
-        const amount = pence((planned / shops) * (0.72 + wobble(ago * 60 + n * 9 + i) * 0.5));
-        await post("spends", { line_id: line.id, amount, note: name === "Groceries" ? notes[i % 3] : notes[3 + ((i + ago) % 5)], date,
-          ...(name === "Groceries" && { shop: sampleShop(notes[i % 3], ago * 5 + i) }) });
+        const cost = (x) => (planned / shops) * (0.72 + wobble(ago * 60 + n * 9 + x) * 0.5);
+        const topUp = name === "Groceries" && i === 4; // a few days after a main shop, so a small one; the two before it cost more
+        const amount = pence(topUp ? cost(4) * 0.2 : cost(i) + (name === "Groceries" && i >= 2 ? cost(4) * 0.4 : 0));
+        await post("spends", { line_id: line.id, amount, note: topUp ? "Corner shop" : name === "Groceries" ? notes[i % 3] : notes[3 + ((i + ago) % 5)], date,
+          ...(name === "Groceries" && { shop: topUp ? { store: "Corner shop", topUp, meals: {}, items: ["Milk", "Bread", "4 bananas"] } : sampleShop(notes[i % 3], ago * 5 + i) }) });
       }
     }
     // zero-amount starter lines left over in an existing month get removed

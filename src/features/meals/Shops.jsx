@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { addDays, dateLabel, isoDate } from "../../../shared/dates.js";
-import { readShop, shopSummary } from "../../../shared/food.js";
+import { readShop, shopLabel } from "../../../shared/food.js";
 import { money, sum } from "../../../shared/format.js";
 import { inPeriod, monthKey } from "../../../shared/paydays.js";
 import { DataTable, sortRows } from "../../components/DataTable.jsx";
@@ -28,6 +28,7 @@ export function Shops() {
   const [sort, setSort] = useRemembered("shops", { column: "date", direction: "descending" });
   const month = shops.filter((s) => inPeriod(s.date, monthKey()));
   const recent = shops.filter((s) => s.date >= addDays(isoDate(), -91));
+  const main = recent.filter((s) => !readShop(s).topUp), topUps = recent.filter((s) => readShop(s).topUp);
   const rows = sort.column === "date" && sort.direction === "descending" ? shops : sortRows(shops, sort, {
     date: (s) => s.date, name: (s) => nameOf(s).toLowerCase(), amount: (s) => Number(s.amount), what: (s) => readShop(s).items.length, line: (s) => s.line.name.toLowerCase(),
   });
@@ -40,9 +41,10 @@ export function Shops() {
         </Empty>
       ) : (
         <div className="flex flex-col gap-6">
-          <div className="stat-row grid grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="stat-row grid grid-cols-2 lg:grid-cols-4 gap-6">
             <Stat label="This month" value={money(sum(month, "amount"))} hint={shopsIn(month.length)} />
-            {recent.length > 0 && <Stat label="Average shop" value={money(sum(recent, "amount") / recent.length)} hint={`${shopsIn(recent.length)} in the last 3 months`} />}
+            {main.length > 0 && <Stat label="Average weekly shop" value={money(sum(main, "amount") / main.length)} hint={`${shopsIn(main.length)} in the last 3 months`} />}
+            {topUps.length > 0 && <Stat label="Top-ups" value={money(sum(topUps, "amount"))} hint={`${topUps.length} in the last 3 months`} />}
             <Stat label="Last shop" value={money(shops[0].amount)} hint={`${nameOf(shops[0])}, ${dateLabel(shops[0].date)}`} />
           </div>
           <DataTable label="Past shops" rows={rows} sort={sort} onSort={setSort} onRowAction={(s) => ed.open(s)}
@@ -58,10 +60,10 @@ export function Shops() {
               name: (
                 <span className="flex flex-col min-w-0">
                   <span className="text-[15px] truncate">{nameOf(s)}</span>
-                  <span className="sm:hidden text-xs text-muted">{[dateLabel(s.date), shopSummary(s)].filter(Boolean).join(" · ")}</span>
+                  <span className="sm:hidden text-xs text-muted line-clamp-2">{[dateLabel(s.date), shopLabel(s)].filter(Boolean).join(" · ")}</span>
                 </span>
               ),
-              what: <span className="text-sm text-muted">{shopSummary(s) || "Just the total"}</span>,
+              what: <span className="text-sm text-muted">{shopLabel(s) || "Just the total"}</span>,
               line: <span className="text-sm text-muted">{s.line.name || "Weekly spending"}</span>,
               amount: <span className="text-[15px] whitespace-nowrap"><Pickable id={`shop:${s.id}`} name={`${nameOf(s)}, ${dateLabel(s.date)}`} amount={Number(s.amount)}><Amount row>{money(s.amount)}</Amount></Pickable></span>,
             })[col]} />

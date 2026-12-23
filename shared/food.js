@@ -36,10 +36,10 @@ const AISLE_WORDS = [
 ].map(([aisle, words]) => [aisle, new RegExp(`\\b(?:${words})`, "i")]);
 export const aisleOf = (name) => AISLE_WORDS.find(([, re]) => re.test(name))?.[0] ?? "Other";
 
-// A finished food shop is a spend with `shop` set: { store, meals: { dinner: ["🍝 Bolognese"] }, items: ["2 onions", "Milk"] }.
+// A finished food shop is a spend with `shop` set: { store, topUp, meals: { dinner: ["🍝 Bolognese"] }, items: ["2 onions", "Milk"] }.
 // The API can put anything in there, so read it through this.
 const texts = (xs) => (Array.isArray(xs) ? xs.filter((x) => typeof x === "string") : []);
-export const readShop = (spend) => ({ store: typeof spend.shop?.store === "string" ? spend.shop.store : "", items: texts(spend.shop?.items),
+export const readShop = (spend) => ({ store: typeof spend.shop?.store === "string" ? spend.shop.store : "", topUp: spend.shop?.topUp === true, items: texts(spend.shop?.items),
   meals: Object.fromEntries(["dinner", "lunch", "breakfast"].map((k) => [k, texts(spend.shop?.meals?.[k])])) });
 export const listItem = (i) => (i.qty === 1 ? i.name : `${i.qty} ${i.name}`); // how the shopping list reads it back
 
@@ -54,4 +54,11 @@ export function shopSummary(spend) {
   const { meals, items } = readShop(spend);
   return [meals.dinner.length && count(meals.dinner.length, "dinner"), meals.lunch.length && count(meals.lunch.length, "lunch", "lunches"),
     meals.breakfast.length && count(meals.breakfast.length, "breakfast"), items.length && count(items.length, "item")].filter(Boolean).join(", ");
+}
+// "Bolognese, Roast chicken, Fajitas +2 · 40 items": the names tell one week from another, where counts are nearly always the same.
+export function shopLabel(spend) {
+  const { meals, items, topUp } = readShop(spend);
+  const names = Object.values(meals).find((xs) => xs.length)?.map((x) => x.replace(/^[^\p{L}\p{N}]+/u, "")) ?? [];
+  const more = names.length - 3;
+  return [topUp && "Top-up", names.length && names.slice(0, 3).join(", ") + (more > 0 ? ` +${more}` : ""), items.length && count(items.length, "item")].filter(Boolean).join(" · ");
 }

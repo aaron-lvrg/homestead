@@ -18,6 +18,8 @@ export function ShopForm({ spend = {}, shop, onSaved, onClose }) {
   const [amount, setAmount] = useState(Number(spend.amount) || 0);
   const [date, setDate] = useState(spend.date ?? isoDate());
   const contents = readShop({ shop });
+  const [topUp, setTopUp] = useState(contents.topUp);
+  const kept = { ...shop, topUp, ...(topUp && !spend.id && { meals: {} }) }; // a new top-up leaves the meals for the main shop
   const month = periodKeyFor(date || isoDate());
   const lines = db.budget_lines.filter((l) => l.month === month && l.weekly && (l.grp === "needs" || l.grp === "wants"));
   const shops = db.spends.filter((s) => s.shop).sort((a, b) => b.date.localeCompare(a.date));
@@ -30,7 +32,7 @@ export function ShopForm({ spend = {}, shop, onSaved, onClose }) {
 
   const save = async (v) => {
     const store = v.store.trim();
-    const row = { line_id: v.line, date: v.date, amount: v.amount, note: store || "Food shop", shop: { ...shop, store } };
+    const row = { line_id: v.line, date: v.date, amount: v.amount, note: store || "Food shop", shop: { ...kept, store } };
     if (spend.id) return update("spends", spend.id, row);
     if (logged) {
       const { note } = logged;
@@ -62,9 +64,13 @@ export function ShopForm({ spend = {}, shop, onSaved, onClose }) {
       {lines.length === 1 && <><input type="hidden" name="line" value={line.id} /><p className="text-sm text-muted">Comes out of {line.name || "your weekly spending"}</p></>}
       {!lines.length && <p className="text-sm text-warning">Nothing in the budget for {periodLabel(month)} is tracked weekly. In <Link to="/budget" className="underline">Monthly budget</Link>,
         open the ⋯ menu on your groceries line and choose Track in weekly check-in.</p>}
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={topUp} onChange={(e) => setTopUp(e.target.checked)} className="size-4 accent-[var(--accent)]" />
+        Just a top-up, not the main weekly shop
+      </label>
       {logged && <p className="text-sm text-muted">You already have {money(logged.amount)} on {dateLabel(logged.date)}{logged.note && ` (${logged.note})`}. This shop will be added to it, not counted twice.</p>}
       {spend.id ? <Contents {...contents} /> : (
-        <p className="text-sm text-muted">{contents.items.length || shopSummary({ shop }) ? `Remembers ${shopSummary({ shop })}` : "Nothing new is ticked on the list, so only the total is saved"}</p>
+        <p className="text-sm text-muted">{shopSummary({ shop: kept }) ? `Remembers ${shopSummary({ shop: kept })}` : "Nothing new is ticked on the list, so only the total is saved"}</p>
       )}
     </FormModal>
   );

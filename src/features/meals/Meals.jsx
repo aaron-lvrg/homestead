@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ArrowsRotateRight, ArrowUpRightFromSquare, BookOpen, ChevronRight, Copy, Pin, PinFill, Plus, Shuffle, Xmark } from "@gravity-ui/icons";
 import { Button, Card, Input, toast } from "@heroui/react";
 import { dateLabel } from "../../../shared/dates.js";
-import { aisleOf, AISLES, listItem, newlyGot, pickMeals, shoppingList } from "../../../shared/food.js";
+import { aisleOf, AISLES, listItem, newlyGot, pickMeals, readShop, shoppingList } from "../../../shared/food.js";
 import { money } from "../../../shared/format.js";
 import { useEditor } from "../../components/FormModal.jsx";
 import { InfoTip } from "../../components/InfoTip.jsx";
@@ -67,8 +67,9 @@ export default function Meals() {
   const [last] = useShops();
   const weekShops = db.spends.filter((s) => s.shop && plan.shops.includes(s.id));
   const bought = newlyGot(items, got, weekShops);
-  const thisShop = { items: bought.map(listItem), // the week's meals go with its first shop, not with top-ups
-    meals: weekShops.length ? {} : Object.fromEntries(KINDS.map(([kind]) => [kind, picked.filter((m) => kindOf(m) === kind).map((m) => `${mealEmoji(m)} ${m.name}`)])) };
+  const mainDone = weekShops.some((s) => !readShop(s).topUp);
+  const thisShop = { items: bought.map(listItem), topUp: mainDone, // the week's meals go with its main shop
+    meals: mainDone ? {} : Object.fromEntries(KINDS.map(([kind]) => [kind, picked.filter((m) => kindOf(m) === kind).map((m) => `${mealEmoji(m)} ${m.name}`)])) };
 
   // Each kind is picked on its own. Pinned meals stay; the rest are re-picked, avoiding this week's.
   // Shuffling only changes the meals: what's in the basket and the one-offs stay.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aisleOf, listItem, newlyGot, pickMeals, readShop, shoppingList, shopSummary } from "../shared/food.js";
+import { aisleOf, listItem, newlyGot, pickMeals, readShop, shoppingList, shopLabel, shopSummary } from "../shared/food.js";
 
 test("weekly meals", () => {
   const list = shoppingList([{ ingredients: "2 Onions\nMince\n\n" }, { ingredients: "onions\n3x eggs\nmince" }]);
@@ -29,8 +29,11 @@ test("a finished shop remembers its items, and a top-up only what it added", () 
   const first = { shop: { store: "Aldi", items: newlyGot(items, new Set(["onions", "500g mince"]), []).map(listItem), meals: { dinner: ["🍝 Bolognese"] } } };
   assert.deepEqual(first.shop.items, ["500g mince", "2 onions"]);
   assert.equal(shopSummary(first), "1 dinner, 2 items");
+  assert.equal(shopLabel(first), "Bolognese · 2 items");
+  assert.equal(shopLabel({ shop: { meals: { dinner: ["🍝 A", "3 bean chilli", "C", "🥧 D", "E"] } } }), "A, 3 bean chilli, C +2");
+  assert.equal(shopLabel({ shop: { topUp: true, items: ["Milk"] } }), "Top-up · 1 item");
   const got = new Set(["onions", "500g mince", "milk"]);
   assert.deepEqual(newlyGot(items, got, [first]).map(listItem), ["Milk"]);
   assert.equal(newlyGot(items, got, []).length, 3, "deleting the first shop puts its items back");
-  for (const shop of ["x", 5, [], { items: "milk", meals: null, store: 3 }]) assert.deepEqual(readShop({ shop }), { store: "", items: [], meals: { dinner: [], lunch: [], breakfast: [] } });
+  for (const shop of ["x", 5, [], { items: "milk", meals: null, store: 3 }]) assert.deepEqual(readShop({ shop }), { store: "", topUp: false, items: [], meals: { dinner: [], lunch: [], breakfast: [] } });
 });

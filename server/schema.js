@@ -36,7 +36,7 @@ ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS weekly boolean NOT NULL DEFAUL
 CREATE TABLE IF NOT EXISTS spends (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), line_id uuid NOT NULL REFERENCES budget_lines ON DELETE CASCADE,
   date date NOT NULL DEFAULT CURRENT_DATE, amount numeric NOT NULL, note text NOT NULL DEFAULT '', created_at timestamptz DEFAULT now());
-ALTER TABLE spends ADD COLUMN IF NOT EXISTS shop jsonb; -- a food shop: { store, meals: { dinner: [names] }, items: ["2 onions"] }. null = any other spend
+ALTER TABLE spends ADD COLUMN IF NOT EXISTS shop jsonb; -- a food shop: { store, topUp, meals: { dinner: [names] }, items: ["2 onions"] }. null = any other spend
 ALTER TABLE list_items ADD COLUMN IF NOT EXISTS quantity integer NOT NULL DEFAULT 1 CHECK (quantity > 0);
 ALTER TABLE list_items ADD COLUMN IF NOT EXISTS notes text NOT NULL DEFAULT '';
 ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS sort integer NOT NULL DEFAULT 0;

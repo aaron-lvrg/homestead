@@ -30,7 +30,7 @@ The app is now called **Homestead** (it was Life Budget), with a new logo and a 
 - To-dos: a shared board (To do, Doing, Done), also shown on Today.
 - Activity: your latest five spends, bills and top-ups on Today, with a page for all of it.
 - Today puts To do straight after your routine on phones, and beside the month's plan on a computer, with Activity across the full width underneath.
-- Finish shop: when you've paid, type in the total and it goes into your weekly groceries spending. **Past shops** keeps each one with its meals and what you bought. If the same amount is already logged, or turns up in a bank CSV, it isn't counted twice.
+- Finish shop: when you've paid, type in the total and it goes into your weekly groceries spending. **Past shops** keeps each one with its meals and what you bought, and gives your average weekly shop without the top-ups. If the same amount is already logged, or turns up in a bank CSV, it isn't counted twice.
 - Food shop: **Next week** picks new meals and clears the list, with Undo.
 - Routine on Today is now a row of circles, one per daily habit. Up to six fit on one line, and more split into even rows. Tap the name above them to see everything, weekly goals included. On a computer it starts opened.
 - Routine: a year heatmap for each person. A streak now counts any day with something ticked, not only full days.
