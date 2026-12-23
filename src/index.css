@@ -1,8 +1,7 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
-/* Homestead theme: one look, tinted by a base colour (Settings, Appearance). See DESIGN.md.
-   Every neutral is the same lightness in every base colour; only the hue (--h) and how strong the tint is (--c) change.
+/* Homestead theme: quiet neutral greys, and one accent you pick (Settings, Appearance). See DESIGN.md.
    Overrides HeroUI's variables (unlayered, so they win). */
 
 @theme {
@@ -15,13 +14,13 @@
 :root,
 .light,
 [data-theme="light"] {
-  --h: 256; --c: 1;             /* navy, the default */
-  --background: oklch(0.96 calc(0.008 * var(--c)) var(--h));
-  --foreground: oklch(0.216 calc(0.038 * var(--c)) var(--h));
-  --surface: oklch(0.985 calc(0.004 * var(--c)) var(--h));
+  --background: #ffffff;
+  --menu: oklch(0.988 0.002 285);
+  --foreground: oklch(0.24 0.021 285);
+  --surface: #ffffff;
   --overlay: #ffffff;
-  --muted: oklch(0.512 calc(0.032 * var(--c)) var(--h));
-  --default: oklch(0.931 calc(0.0115 * var(--c)) var(--h));
+  --muted: oklch(0.49 0.02 285);
+  --default: oklch(0.95 0.006 285);
   --default-foreground: var(--foreground);
   --accent: #1a7db5;
   --accent-foreground: #ffffff;
@@ -39,7 +38,8 @@
   --field-border: var(--border);
   --field-border-width: 1px;
   --field-shadow: none;
-  --surface-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 5%, transparent);
+  --accent-chart: var(--accent);
+  --surface-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 15%, transparent); /* a card is an outline, not a shadow */
   --overlay-shadow: 0 16px 40px -12px color-mix(in oklab, var(--foreground) 25%, transparent);
   --focus: var(--accent);
   --radius: 4px;              /* multiplied per size: rounded-2xl is 8px, rounded-3xl is 12px */
@@ -48,12 +48,13 @@
 
 .dark,
 [data-theme="dark"] {
-  --background: oklch(0.195 calc(0.034 * var(--c)) var(--h));
-  --foreground: oklch(0.969 calc(0.008 * var(--c)) var(--h));
-  --surface: oklch(0.224 calc(0.038 * var(--c)) var(--h)); /* only just off the page */
-  --overlay: oklch(0.286 calc(0.048 * var(--c)) var(--h));
-  --muted: oklch(0.711 calc(0.032 * var(--c)) var(--h));
-  --default: oklch(0.306 calc(0.051 * var(--c)) var(--h));
+  --background: oklch(0.208 0.018 285);
+  --menu: oklch(0.18 0.018 285);
+  --foreground: oklch(0.97 0.005 285);
+  --surface: oklch(0.24 0.02 285); /* only just off the page */
+  --overlay: oklch(0.275 0.021 285);
+  --muted: oklch(0.72 0.016 285);
+  --default: oklch(0.3 0.02 285);
   --accent: #3aa6e0;
   --accent-foreground: #04121d;
   --accent-ink: #7cc6ef;
@@ -63,37 +64,42 @@
   --warning-foreground: #1d1406;
   --danger: #ff6b70;
   --danger-foreground: #1f0a0b;
-  --field-background: oklch(0.229 calc(0.04 * var(--c)) var(--h));
-  --surface-shadow: none;
+  --field-background: oklch(0.225 0.019 285);
+  --surface-shadow: 0 0 0 1px var(--separator);
   --overlay-shadow: 0 20px 48px rgb(0 0 0 / 0.5);
 }
 
-/* The other base colours: a hue, how strongly it tints, and its accent. Warm hues tint less, or they turn brown */
-:root[data-base="teal"]           { --h: 190; --c: 0.8; --accent: #14807a; --accent-foreground: #ffffff; --accent-ink: #127a72; }
+/* The other accents. Blue is the default, set above */
+:root[data-base="indigo"]         { --accent: #4f5fe0; --accent-foreground: #ffffff; --accent-ink: #4352cf; }
+:root[data-base="indigo"].dark    { --accent: #5767e9; --accent-foreground: #ffffff; --accent-ink: #a5b1fa; }
+:root[data-base="teal"]           { --accent: #14807a; --accent-foreground: #ffffff; --accent-ink: #11756d; }
 :root[data-base="teal"].dark      { --accent: #5fd6cc; --accent-foreground: #04201d; --accent-ink: #8be5dd; }
-:root[data-base="green"]          { --h: 155; --c: 0.7; --accent: #2a7a44; --accent-foreground: #ffffff; --accent-ink: #2a7a44; }
+:root[data-base="green"]          { --accent: #2a7a44; --accent-foreground: #ffffff; --accent-ink: #2a7a44; }
 :root[data-base="green"].dark     { --accent: #78d493; --accent-foreground: #08200f; --accent-ink: #a0e3b3; }
-:root[data-base="violet"]         { --h: 295; --c: 1; --accent: #7a55d6; --accent-foreground: #ffffff; --accent-ink: #6a43c9; }
+:root[data-base="violet"]         { --accent: #7a55d6; --accent-foreground: #ffffff; --accent-ink: #6a43c9; }
 :root[data-base="violet"].dark    { --accent: #b9a0ff; --accent-foreground: #160c2e; --accent-ink: #cdbbff; }
-:root[data-base="rose"]           { --h: 5; --c: 0.7; --accent: #c43d5a; --accent-foreground: #ffffff; --accent-ink: #b3304d; }
+:root[data-base="rose"]           { --accent: #c43d5a; --accent-foreground: #ffffff; --accent-ink: #b3304d; }
 :root[data-base="rose"].dark      { --accent: #ff8aa0; --accent-foreground: #2a0a12; --accent-ink: #ffb0bf; }
-:root[data-base="tangerine"]      { --h: 50; --c: 0.5; --accent: #f2894b; --accent-foreground: #2a1608; --accent-ink: #a34c16; }
+:root[data-base="tangerine"]      { --accent: #f2894b; --accent-foreground: #2a1608; --accent-ink: #a34c16; }
 :root[data-base="tangerine"].dark { --accent: #ff9d5c; --accent-foreground: #24120a; --accent-ink: #ffb27f; }
-:root[data-base="gold"]           { --h: 85; --c: 0.5; --accent: #e0a92e; --accent-foreground: #261a02; --accent-ink: #80600a; }
+:root[data-base="gold"]           { --accent: #e0a92e; --accent-foreground: #261a02; --accent-ink: #80600a; }
 :root[data-base="gold"].dark      { --accent: #f2c75c; --accent-foreground: #261a02; --accent-ink: #f6d88c; }
-:root[data-base="graphite"]       { --h: 265; --c: 0.2; --accent: #5b6170; --accent-foreground: #ffffff; --accent-ink: #3f4450; }
+:root[data-base="graphite"]       { --accent: #5b6170; --accent-foreground: #ffffff; --accent-ink: #3f4450; }
 :root[data-base="graphite"].dark  { --accent: #b8bdc9; --accent-foreground: #15171c; --accent-ink: #cfd3dc; }
+/* these two are too pale for a line on white */
+:root[data-base="tangerine"]:not(.dark) { --accent-chart: #cf6224; }
+:root[data-base="gold"]:not(.dark)      { --accent-chart: #a97a10; }
 
-/* High contrast (a switch in Appearance): black and white with strong outlines, whatever the base colour */
+/* High contrast (a switch in Appearance): black and white with strong outlines, whatever the accent */
 :root[data-contrast="high"] {
-  --background: #ffffff; --foreground: #000000; --surface: #ffffff;
+  --background: #ffffff; --menu: #ffffff; --foreground: #000000; --surface: #ffffff;
   --muted: #3a3a3a; --default: #ebebeb;
   --separator: rgb(0 0 0 / 0.3); --border: rgb(0 0 0 / 0.55); --field-border: rgb(0 0 0 / 0.7);
   --surface-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.7);
   --success: #12663f; --warning: #8a4300; --danger: #b0001c;
 }
 :root[data-contrast="high"].dark {
-  --background: #000000; --foreground: #ffffff; --surface: #0b0b0b; --overlay: #141414;
+  --background: #000000; --menu: #000000; --foreground: #ffffff; --surface: #0b0b0b; --overlay: #141414;
   --muted: #d0d0d0; --default: #1f1f1f;
   --separator: rgb(255 255 255 / 0.35); --border: rgb(255 255 255 / 0.55);
   --field-background: #000000; --field-border: rgb(255 255 255 / 0.7);
@@ -107,9 +113,6 @@ body {
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
 }
-/* a faint light from the top of the screen at night, like the bank apps */
-.dark:not([data-contrast="high"]) body { background: radial-gradient(90% 50% at 50% -10%, oklch(0.305 calc(0.06 * var(--c)) var(--h)), transparent 70%) fixed, var(--background); }
-
 .button--primary {
   --button-bg: var(--accent);
   --button-bg-hover: color-mix(in oklab, var(--accent) 88%, var(--foreground));
@@ -131,6 +134,14 @@ body {
 @media (pointer: coarse) {
   .button:not(.button--sm, .button--lg), .input { height: 2.75rem; }
   .button--icon-only:not(.button--sm, .button--lg) { width: 2.75rem; }
+}
+/* The add-up bar: messages sit above it, and a + shows beside a price you point at */
+:root[data-adding] .toast-region--bottom { bottom: 9.5rem; }
+.add-up { box-shadow: var(--surface-shadow), var(--overlay-shadow); }
+.pickable { position: relative; }
+@media (hover: hover) {
+  .pickable[aria-pressed="false"]::before { content: "+"; position: absolute; right: 100%; top: 50%; translate: 0 -50%; padding-right: 0.125rem; font-size: 0.875rem; line-height: 1; color: var(--accent-ink); opacity: 0; transition: opacity 120ms; pointer-events: none; }
+  .pickable[aria-pressed="false"]:hover::before { opacity: 1; }
 }
 /* HeroUI pins a toast's icon to the top but centres its text, so they drift apart once there's an Undo button or a second line */
 .toast__indicator, .toast__action { align-self: center; }
@@ -196,11 +207,13 @@ h1, h2, .section-title { font-family: var(--font-display); letter-spacing: 0; }
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent), var(--surface-shadow);
 }
 
-/* The sidebar sits on the page colour, so the page and menu read as one surface */
 /* names fade in as the sidebar opens */
 aside .menu-label { animation: menu-label 250ms ease-out; }
 @keyframes menu-label { from { opacity: 0; } }
-.sidebar-tint { background: var(--background); }
+.sidebar-tint { background: var(--menu); } /* a touch off the page */
+
+/* Homestead's one flourish: a soft light behind the greeting on Today, in your accent */
+:root:not([data-contrast="high"]) div:has(> main:not(.flat)) { background: radial-gradient(44rem 13rem at min(50%, 18rem) 9rem, color-mix(in oklab, var(--accent) 13%, transparent), transparent) no-repeat; }
 
 /* Sticky top bars: the page background, a little see-through for the blur */
 .top-wash { background: color-mix(in oklab, var(--background) 86%, transparent); }
@@ -219,7 +232,7 @@ aside .menu-label { animation: menu-label 250ms ease-out; }
 /* <Reveal>: opens under its row */
 @layer components { .reveal { display: grid; } } /* layered, so sm:hidden can still hide it */
 .reveal { grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 260ms var(--glide), opacity 200ms, visibility 260ms; }
-.reveal[data-open="true"] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.reveal[data-open="true"] { grid-template-rows: 1fr; opacity: 1; visibility: inherit; }
 .reveal > div { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
 /* <details> the same way, in browsers that can */
 :root { interpolate-size: allow-keywords; }
@@ -252,7 +265,7 @@ details[open]::details-content { height: auto; opacity: 1; }
 /* amounts hidden or shown: a quick cross-fade, no entrance */
 @keyframes swap-in { from { opacity: 0.4; } }
 .swap-in { animation: swap-in 200ms ease-out; }
-/* light to dark, or a new base colour: everything changes at once (applyLook) */
+/* light to dark, or a new accent: everything changes at once (applyLook) */
 :root[data-switching] *, :root[data-switching] *::before, :root[data-switching] *::after { transition: none !important; }
 /* anyone who asked their device for less motion gets none of it */
 @media (prefers-reduced-motion: reduce) {
@@ -279,9 +292,9 @@ details[open]::details-content { height: auto; opacity: 1; }
 .flat .section { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; padding: 1.25rem 0 0; border-top: 1px solid var(--separator); --surface: var(--background); }
 .flat .section-title { font-size: 1.125rem; }
 .flat .gap-6:has(> .section) { gap: 2rem; }
-.flat .grid.gap-6:has(> .section) { column-gap: 3rem; }
+.flat .grid.gap-6:has(> .section) { column-gap: 1.5rem; } /* the one column gap, see DESIGN.md */
 /* Settings: what it is on the left, the controls on the right, at a width that suits them */
-@media (min-width: 64rem) { .flat .settings-group { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 36rem); column-gap: 4rem; padding-top: 1.75rem; } }
+@media (min-width: 64rem) { .flat .settings-group { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 36rem); column-gap: 1.5rem; padding-top: 1.75rem; } }
 /* the page's number, big, with the others small beside it */
 .flat .stat-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem 3rem; }
 .flat .stat { background: transparent; box-shadow: none; border-radius: 0; padding: 0; overflow: visible; }
@@ -318,7 +331,22 @@ details[open]::details-content { height: auto; opacity: 1; }
 /* Phones: tighter gaps between the page's cards and sections, so more fits on screen */
 @media (max-width: 639px) { main .gap-6 { gap: 0.75rem; } main .gap-8 { gap: 1rem; } }
 
+/* A budget line on a computer: reads as plain text. The field under the pointer shows its box, and once you're typing the whole line does */
+.quiet-line input[type="number"] { text-align: right; }
+.quiet-line .unset .select__value { color: var(--muted); }
+:is(.quiet-line input[type="number"], .no-spinner) { appearance: textfield; }
+:is(.quiet-line input[type="number"], .no-spinner)::-webkit-inner-spin-button { display: none; }
+.quiet-line:not(:has(input:focus, .select__trigger:is([data-focus-visible="true"], [aria-expanded="true"]))) :is(.input:not(:hover), .select__trigger:not(:hover)):not(:placeholder-shown:not([type="number"])) {
+  border-color: transparent; background: transparent; box-shadow: none; }
+.quiet-line:not(:hover, :focus-within) .select__indicator { opacity: 0; }
+
 /* A budget line picked up by its grip (features/budget/useLineDrag.js) */
 .line-lifted { position: fixed; z-index: 60; pointer-events: none; will-change: transform; border-radius: 1rem; background: var(--surface); box-shadow: var(--overlay-shadow), 0 0 0 1px var(--border); }
+/* Income, Needs, Wants and Savings: an outlined box each where there's room for columns */
+@container (min-width: 48rem) {
+  .budget-group { border: 1px solid var(--border); padding: 1.25rem 1.5rem 1rem; }
+  .flat .budget-group .section { border-top: 0; padding-top: 0; }
+}
 .line-target { --tint: color-mix(in oklab, var(--accent) 8%, var(--background)); background: var(--tint); box-shadow: 0 0 0 10px var(--tint), 0 0 0 11px var(--accent); }
+@container (min-width: 48rem) { .line-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } }
 .dragging-line, .dragging-line * { cursor: grabbing !important; user-select: none; }

@@ -133,11 +133,11 @@ export function JointPayments({ monthKey: key }) {
                       <th scope="rowgroup" colSpan={4} className="text-left text-xs font-medium text-muted pt-4 pb-1 px-1">{place}</th>
                     </tr>
                   )}
-                  {items.map((b) => (
-                    <tr key={b.name} className="border-b border-separator">
+                  {items.map((b, n) => (
+                    <tr key={n} className="border-b border-separator">
                       <th scope="row" className={`text-left font-normal py-2 px-1 ${b.name === "Spare" ? "text-muted" : ""}`}>{b.name}</th>
                       {cols.map(([id]) => <td key={id} className={`${cell} ${id === "together" ? "font-medium" : ""} ${b.name === "Spare" ? "text-muted" : ""}`}>
-                        <Pickable id={`joint:${r.label}:${b.name}:${id}`} amount={b[id]}>{money(b[id])}</Pickable></td>)}
+                        <Pickable id={`joint:${key}:${r.label}:${n}:${id}`} name={people[id] ? `${b.name}, ${people[id]}` : b.name} amount={b[id]}>{money(b[id])}</Pickable></td>)}
                     </tr>
                   ))}
                 </Fragment>

@@ -10,6 +10,7 @@ import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { FormModal } from "../../components/FormModal.jsx";
 import { Dot } from "../../components/Mark.jsx";
 import { OwnerChip } from "../../components/people.jsx";
+import { Pickable } from "../../components/PickTotal.jsx";
 import { LockButton } from "../../components/privacy.jsx";
 import { Meta } from "../../components/Section.jsx";
 import { Amount } from "../../components/Stat.jsx";
@@ -124,7 +125,7 @@ export function PotCard({ pot, onEdit, onMoney }) {
         </span>
       </Card.Header>
       <Card.Content className="gap-4">
-        <p className="figure"><Amount>{money(balance)}</Amount></p>
+        <p className="figure"><Pickable id={`pot:${pot.id}`} name={pot.name} amount={balance}><Amount>{money(balance)}</Amount></Pickable></p>
         {pot.target > 0 ? (
           <div className="flex flex-col gap-1">
             <ProgressBar aria-label={`${pot.name} progress`} value={Math.min(100, Math.max(0, (balance / pot.target) * 100))}>

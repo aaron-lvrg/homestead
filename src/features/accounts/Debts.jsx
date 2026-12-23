@@ -11,6 +11,7 @@ import { TrendChart } from "../../components/charts/TrendChart.jsx";
 import { CommitInput } from "../../components/fields.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { OwnerChip } from "../../components/people.jsx";
+import { Pickable } from "../../components/PickTotal.jsx";
 import { Empty, Section } from "../../components/Section.jsx";
 import { Amount, Stat } from "../../components/Stat.jsx";
 import { useData } from "../../data.jsx";
@@ -87,7 +88,7 @@ function DebtCard({ debt }) {
       </Card.Header>
       <Card.Content className="gap-4">
         <div className="flex items-center gap-1">
-          <p className="figure"><Amount>{money(owed)}</Amount> <span className="text-sm text-muted font-normal">owed</span></p>
+          <p className="figure"><Pickable id={`debt:${a.id}`} name={a.name} amount={owed}><Amount>{money(owed)}</Amount></Pickable> <span className="text-sm text-muted font-normal">owed</span></p>
           <Button isIconOnly size="sm" variant="ghost" className="text-muted" aria-label={`Change what you owe on ${a.name}`} onPress={() => setOpen("balance")}><Pencil className="size-3.5" /></Button>
         </div>
         {start > 0 && (

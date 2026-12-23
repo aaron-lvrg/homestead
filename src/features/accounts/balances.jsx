@@ -125,7 +125,7 @@ export function BalanceHistory({ account, schedule = [] }) {
   schedule.slice(0, 120).forEach((v, i) => data.push({ date: `${addMonths(monthKey(), i + 1)}-28`, ahead: v }));
   const list = rows.map((b, i) => ({ row: b, change: i ? Number(b.balance) - Number(rows[i - 1].balance) : null })).reverse();
   const only = rows.filter((b) => b.paid == null).length < 2; // bills paid need one typed balance to count from
-  const color = debt ? "var(--color-danger)" : "var(--color-accent)";
+  const color = debt ? "var(--color-danger)" : "var(--accent-chart)";
   return (
     <>
       {data.length > 1

@@ -17,7 +17,7 @@ const NO_USE = new Set(["id", "created_at", "in_net_worth", "in_full_net_worth",
 // Everything a question could be about. Not "settings": it holds addresses that are nobody else's business.
 const ASK_TABLES = ["accounts", "account_balances", "bills", "bill_payments", "budget_lines", "budget_months", "contributions", "goals", "list_items", "lists", "meals",
   "pot_entries", "pots", "routine_items", "routine_ticks", "spends", "todos"];
-const LOOKUPS = { get_summary: ["Today's numbers", "/"], list_budget_months: ["Every month's totals", "/review"], get_month: ["Monthly budget", "/budget"], get_net_worth: ["Net worth", "/accounts"],
+const LOOKUPS = { get_summary: ["Today's numbers", "/"], list_budget_months: ["Every month's totals", "/insights?view=year"], get_month: ["Monthly budget", "/budget"], get_net_worth: ["Net worth", "/accounts"],
   get_upcoming_bills: ["Upcoming bills", "/bills"], get_pots: ["Savings pots", "/pots"], get_debts: ["Debts", "/accounts/debts"], check_affordable: ["What's left to spend", "/budget"], get_todos: ["To-dos", "/todos"],
   get_food_shop: ["Food shop", "/meals"], get_saved_meals: ["Your meals", "/meals/saved"], get_routine: ["Routine", "/routine"], get_goals: ["Goals", "/planner"], get_lists: ["Shopping lists", "/lists"] };
 const TABLE_NAMES = { account_balances: "account balances", bill_payments: "bill payments", budget_lines: "budget lines", budget_months: "budget months", list_items: "list items",
@@ -119,7 +119,13 @@ const describe = (name, args, people) => {
 };
 
 // Reads one answer from the model, streamed or not. onText gets the whole answer so far.
-async function readAnswer(res, onText, alive) {
+async function readAnswer(res, onText, alive, signal) {
+  // Node can forget fetch's own link to the signal while the model is quiet, and then the model would never be told to stop
+  const body = res.body.getReader();
+  const cancel = () => body.cancel().catch(() => {});
+  signal.addEventListener("abort", cancel, { once: true });
+  const read = async () => { const { done, value } = await body.read(); signal.throwIfAborted(); return done ? null : value; };
+  const decoder = new TextDecoder();
   let text = "";
   const calls = [];
   const take = (m) => {
@@ -136,10 +142,12 @@ async function readAnswer(res, onText, alive) {
       if (a != null) call.args += typeof a === "string" ? a : JSON.stringify(a);
     }
   };
-  if (!/event-stream/.test(res.headers.get("content-type") ?? "")) take((await res.json()).choices?.[0]?.message);
-  else {
+  if (!/event-stream/.test(res.headers.get("content-type") ?? "")) {
+    let raw = "";
+    for (let part; (part = await read());) raw += decoder.decode(part, { stream: true });
+    take(JSON.parse(raw).choices?.[0]?.message);
+  } else {
     let left = "";
-    const decoder = new TextDecoder();
     const line = (l) => {
       const data = l.startsWith("data:") ? l.slice(5).trim() : "";
       if (!data || data === "[DONE]") return;
@@ -147,7 +155,7 @@ async function readAnswer(res, onText, alive) {
       if (chunk.error) throw new Error(chunk.error.message || "The model stopped with an error");
       take(chunk.choices?.[0]?.delta);
     };
-    for await (const part of res.body) {
+    for (let part; (part = await read());) {
       alive();
       const lines = (left + decoder.decode(part, { stream: true })).split(/\r?\n/);
       left = lines.pop();
@@ -255,6 +263,7 @@ Rules:
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => { slow = true; stop.abort(); }, QUIET_MS); };
     res.on("close", () => stop.abort()); // pressed Stop, or left
     res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" });
+    res.flushHeaders();
     const beat = setInterval(() => { if (!res.writableEnded) res.write("\n"); }, 15e3); // proxies hang up on a quiet connection
     const event = (e) => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(e)}\n`); };
     try {
@@ -266,7 +275,7 @@ Rules:
         let shownAt = 0; // nothing is shown until it has looked something up: a first guess may be made up, and gets sent back
         const last = round === ROUNDS;
         const answer = await readAnswer(await complete(c, { model: c.model, messages, stream: true, tools: toolList, ...(last && { tool_choice: "none" }) }, stop.signal),
-          (text) => { if ((looked || nudged === NUDGES) && Date.now() - shownAt > 60) { shownAt = Date.now(); event({ type: "text", text: withoutThinking(text) }); } }, alive);
+          (text) => { if ((looked || nudged === NUDGES) && Date.now() - shownAt > 60) { shownAt = Date.now(); event({ type: "text", text: withoutThinking(text) }); } }, alive, stop.signal);
         const text = withoutThinking(answer.text).trim();
         if (!answer.calls.length && !looked && nudged < NUDGES && !last && text && !CANT.test(text)) { // from nowhere, so it may be made up: send it back to look
           nudged++;

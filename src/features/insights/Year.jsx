@@ -28,7 +28,7 @@ function yearRange(kind, year) {
     months: Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`) };
 }
 
-export default function Review() {
+export function Year({ tabs }) {
   const { db, visible } = useData();
   const colorOf = usePotColor();
   const share = useShare();
@@ -77,7 +77,7 @@ export default function Review() {
 
   return (
     <>
-      <PageHeader title="Year in review" description="How the year went, from your monthly budgets, balances and pots">
+      <PageHeader title="Insights" description="How the year went, from your monthly budgets, balances and pots">
         {region().uk && <FilterTabs label="Year type" value={kind.value} onChange={(value) => {
           setKind({ value });
           setYear(value === "tax" ? taxYear().start.slice(0, 4) * 1 : thisYear);
@@ -88,6 +88,7 @@ export default function Review() {
           <Button isIconOnly variant="ghost" aria-label="Next year" onPress={() => setYear(year + 1)}><ChevronRight className="size-4" /></Button>
         </div>
       </PageHeader>
+      <div className="mb-6 flex">{tabs}</div>
 
       {months.length === 0 && !nwChange ? (
         <Empty title={`Nothing recorded for ${yr.label} yet`}>Once you've a few monthly budgets in this year, the review fills in here.</Empty>

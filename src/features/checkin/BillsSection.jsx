@@ -5,6 +5,7 @@ import { latestBalance } from "../../../shared/accounts.js";
 import { checkinDayName, checkinWeekStart, dateLabel } from "../../../shared/dates.js";
 import { money, sum } from "../../../shared/format.js";
 import { OwnerChip } from "../../components/people.jsx";
+import { Pickable, usePick } from "../../components/PickTotal.jsx";
 import { Reveal } from "../../components/Reveal.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
@@ -35,16 +36,18 @@ function BillRow({ item, since }) {
     untickToasts.set(key, id);
   };
   const debt = bill.debt_id && db.accounts.find((a) => a.id === bill.debt_id);
+  const pick = { id: `bill:${key}`, name: bill.name, amount: payment ? Number(payment.amount ?? bill.amount) : Number(amount) || 0 };
+  const [, , adding] = usePick(pick.id, pick.amount, pick.name);
   const changed = payment?.status === "paid" && Number(payment.amount) !== Number(bill.amount);
   return (
     <li className="flex items-center gap-3 py-2.5 border-b border-separator last:border-0">
       <button type="button" onClick={() => (payment ? untick() : confirm("paid"))}
         aria-label={payment ? `Undo ${bill.name}` : `${bill.name} came out`}
         className="shrink-0 -m-2 p-2 rounded-xl hover:bg-default focus-visible:outline-2 focus-visible:outline-focus">
-        <Tick done={payment?.status === "paid"} />
+        <Tick done={payment?.status === "paid"} className={`size-5 ${payment ? "opacity-60" : ""}`} />
       </button>
       <div className="min-w-0 flex-1">
-        <p className={`text-sm font-medium truncate ${payment ? "text-muted" : ""}`}>{bill.name}</p>
+        <p className={`text-sm truncate ${payment ? "text-muted" : "font-medium"}`}>{bill.name}</p>
         <p className="text-xs text-muted flex items-center gap-x-1.5 whitespace-nowrap overflow-hidden">
           <span className="tabular-nums">{dateLabel(date)}</span>
           {!payment && date < since && <span className="text-warning">· earlier</span>}
@@ -53,15 +56,15 @@ function BillRow({ item, since }) {
         {debt && <p className="text-xs text-muted truncate"><span className="tabular-nums">{money(latestBalance(db.account_balances, debt.id)?.balance ?? 0)}</span> left on {debt.name}</p>}
       </div>
       {payment ? (
-        <span className="text-right text-sm tabular-nums text-muted">
-          {payment.status === "missed" ? "Didn't come out" : money(payment.amount ?? bill.amount)}
+        <span className="pr-14 md:pr-13 text-right text-sm tabular-nums text-muted">
+          {payment.status === "missed" ? "Didn't come out" : <Pickable {...pick}>{money(pick.amount)}</Pickable>}
           {changed && <span className="block text-[11px]">expected {money(bill.amount)}</span>}
         </span>
       ) : (
         <>
-          <input aria-label={`Amount for ${bill.name}`} type="number" step="0.01" min="0" inputMode="decimal"
+          {adding ? <span className="px-2 text-sm font-medium"><Pickable {...pick}>{money(pick.amount)}</Pickable></span> : <input aria-label={`Amount for ${bill.name}`} type="number" step="0.01" min="0" inputMode="decimal"
             value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === "Enter" && confirm("paid")}
-            className="w-20 h-9 -my-1 px-2 rounded-lg bg-transparent hover:bg-default focus:bg-default text-right text-sm font-medium tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-focus" />
+            className="no-spinner w-20 h-9 -my-1 px-2 rounded-lg bg-transparent hover:bg-default focus:bg-default text-right text-sm font-medium tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-focus" />}
           <LineActions name={bill.name} items={[
             { id: "paid", label: "Came out", icon: Check, run: () => confirm("paid") },
             { id: "missed", label: "Didn't come out", icon: Xmark, run: () => confirm("missed") },
@@ -79,7 +82,6 @@ export function BillsSection() {
   const todo = items.filter((i) => !i.payment);
   const done = items.filter((i) => i.payment);
   const [view, setView] = useRemembered("checkin-bills", { open: true });
-  const [showDone, setShowDone] = useState(false);
   const open = view.open && items.length > 0;
   return (
     <Card className="section p-4 sm:p-6 gap-3">
@@ -96,16 +98,9 @@ export function BillsSection() {
       <Reveal open={open} className="-mt-3">
         <div className="flex flex-col gap-1 pt-3">
           {todo.length > 0 && <p className="text-xs text-muted">Tick each one once you've seen it in the bank. Change the amount if it was different</p>}
-          <ul className="flex flex-col">{todo.map((i) => <BillRow key={i.bill.id + i.date} item={i} since={since} />)}</ul>
+          <ul className="flex flex-col">{items.map((i) => <BillRow key={i.bill.id + i.date} item={i} since={since} />)}</ul>
           {done.length > 0 && (
-            <>
-              <button type="button" onClick={() => setShowDone(!showDone)} aria-expanded={showDone}
-                className="self-start flex items-center gap-1.5 py-2 text-xs text-muted hover:text-foreground">
-                <ChevronDown className={`size-3.5 transition-transform ${showDone ? "" : "-rotate-90"}`} aria-hidden />
-                {done.length} checked · <span className="tabular-nums">{money(sum(done.map((i) => (i.payment.status === "paid" ? Number(i.payment.amount ?? i.bill.amount) : 0))))}</span>
-              </button>
-              <Reveal open={showDone} className="-mt-1"><ul className="flex flex-col">{done.map((i) => <BillRow key={i.bill.id + i.date} item={i} since={since} />)}</ul></Reveal>
-            </>
+            <p className="text-xs text-muted pt-1">{done.length} checked · <span className="tabular-nums">{money(sum(done.map((i) => (i.payment.status === "paid" ? Number(i.payment.amount ?? i.bill.amount) : 0))))}</span></p>
           )}
         </div>
       </Reveal>

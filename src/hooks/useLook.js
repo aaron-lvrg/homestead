@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { hideMoney } from "../../shared/format.js";
 
-// How the app looks on this device: light/dark/system, a base colour, high contrast, density, and whether amounts are hidden.
+// How the app looks on this device: light/dark/system, an accent (`base`), high contrast, density, and whether amounts are hidden.
 // Applied to <html> as the light/dark class plus data attributes (see index.css). Older installs saved
 // only the mode, under HeroUI's "heroui-theme" key, so that's read as the starting mode.
 const LOOK_EVENT = "look";
@@ -9,7 +9,7 @@ const readLook = () => {
   let saved = {};
   let mode = "system";
   try { saved = JSON.parse(localStorage.getItem("look") || "{}"); mode = localStorage.getItem("heroui-theme") || mode; } catch { /* private mode */ }
-  // before v3 there were several styles and an accent: the accent becomes the base colour (blue was navy's)
+  // before v3 there were several styles and an accent: the accent carries over (blue is saved as "navy")
   if (!(saved.v >= 3)) {
     const { accent, style } = saved;
     const base = !accent || accent === "blue" || (accent === "tangerine" && !(saved.v >= 2)) ? "navy" : accent;

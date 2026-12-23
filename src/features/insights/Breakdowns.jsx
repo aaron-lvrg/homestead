@@ -5,8 +5,8 @@ import { DonutChart } from "../../components/charts/DonutChart.jsx";
 import { TrendChart } from "../../components/charts/TrendChart.jsx";
 import { Section } from "../../components/Section.jsx";
 import { useData } from "../../data.jsx";
-import { GROUP_COLORS, GROUPS } from "./groups.js";
-import { useShare } from "./useShare.js";
+import { GROUP_COLORS, GROUPS } from "../budget/groups.js";
+import { useShare } from "../budget/useShare.js";
 
 // The month's plan split into needs, wants, savings and anything unplanned. Also drawn on Today.
 export function useMonthDonut(key) {
@@ -50,7 +50,7 @@ export function Breakdowns({ monthKey: key }) {
         )}
       </div>
       <Section title="Biggest costs" meta={`${bd.items.length} items`} description="Every line and bill this month, largest first. The bar shows its size next to the biggest" className="min-w-0">
-        <BarList paged items={bd.items.map((i) => ({ label: i.name, value: i.amount, color: GROUP_COLORS[i.grp], note: i.bill ? `${label[i.grp]} bill` : label[i.grp] }))} />
+        <BarList paged items={bd.items.map((i) => ({ id: i.id, label: i.name, value: i.amount, color: GROUP_COLORS[i.grp], note: i.bill ? `${label[i.grp]} bill` : label[i.grp] }))} />
       </Section>
     </div>
   );

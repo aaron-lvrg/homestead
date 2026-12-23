@@ -87,7 +87,7 @@ function NetWorthCombo({ rows, height }) {
     // the dashed line starts at the last real month so the two lines join up
     ahead: m.future || all[i + 1]?.future ? m.worth : null,
   }));
-  const [up, down, line, surface] = useResolvedColors(["var(--color-success)", "var(--color-danger)", "var(--color-accent)", "var(--color-surface)"]);
+  const [up, down, line, surface] = useResolvedColors(["var(--color-success)", "var(--color-danger)", "var(--accent-chart)", "var(--color-surface)"]);
   if (!data.length) return null;
   const real = data.filter((m) => !m.future);
   const now = real.at(-1);

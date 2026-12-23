@@ -2,37 +2,41 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Sliders } from "@gravity-ui/icons";
 import { Button, Card, Modal } from "@heroui/react";
-import { addDays, dateLabel, isoDate, monthLabel } from "../../../shared/dates.js";
+import { addDays, dateLabel, isoDate } from "../../../shared/dates.js";
 import { region } from "../../../shared/format.js";
 import { monthKey } from "../../../shared/paydays.js";
 import { DonutChart } from "../../components/charts/DonutChart.jsx";
 import { useData } from "../../data.jsx";
+import { useMedia } from "../../hooks/useMedia.js";
 import { useRemembered } from "../../hooks/useRemembered.js";
 import { ActivityCard } from "../activity/Activity.jsx";
-import { useMonthDonut } from "../budget/Breakdowns.jsx";
 import { PaydayCountdown } from "../budget/Payday.jsx";
+import { useMonthDonut } from "../insights/Breakdowns.jsx";
 import { RoutineCard } from "../routine/RoutineCard.jsx";
 import { SystemNotices } from "../settings/system.jsx";
 import { AtAGlance, GettingStarted, MonthTodo } from "./Overview.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
-function MonthDonut() {
-  const key = monthKey();
-  const { planned, bd, data } = useMonthDonut(key);
-  if (!planned) return null;
+// `beside`: next to To do, where stacking the figures under a bigger chart fills the taller card
+function MonthDonut({ bd, data, beside }) {
   return (
-    <Link to="/budget?view=trends" className="block">
-      <Card className="p-4 sm:p-6 gap-3 hover:bg-default/40 transition-colors">
-        <p className="text-sm text-muted">{monthLabel(key)}, as planned</p>
-        <DonutChart data={data} title={bd.income > 0 ? "Income" : "Planned"} size={180} />
-      </Card>
-    </Link>
+    <section className="flex flex-col gap-4 h-full" aria-labelledby="today-month">
+      <div className="flex items-baseline justify-between">
+        <h2 id="today-month" className="text-lg font-medium">This month</h2>
+        <span className="text-sm text-muted">As planned</span>
+      </div>
+      <Link to="/insights" className="flex-1 flex flex-col">
+        <Card className="flex-1 p-4 sm:p-6 hover:bg-default/40 transition-colors">
+          <DonutChart data={data} title={bd.income > 0 ? "Income" : "Planned"} half size={beside ? 400 : 260} stacked={beside} />
+        </Card>
+      </Link>
+    </section>
   );
 }
 
 // What Today shows, chosen per device (each of you can have your own phone set up differently).
-const PARTS = [["glance", "At a glance"], ["routine", "Routine"], ["activity", "Activity"], ["donut", "Month as planned"], ["todo", "To do"]];
+const PARTS = [["glance", "At a glance"], ["routine", "Routine"], ["todo", "To do"], ["activity", "Activity"], ["donut", "This month"]];
 function Customise({ shown, setShown, onClose }) {
   const row = "flex items-center justify-between gap-3 py-3 border-b border-separator last:border-0 text-[15px] cursor-pointer";
   return (
@@ -71,6 +75,9 @@ export default function Today() {
   // say hello by name when we know whose screen this is: the person picked at the top, else this phone's owner
   const name = people[owner !== "all" ? owner : me];
   const isToday = date === today;
+  const wide = useMedia("(min-width: 80rem)"); // Tailwind's xl
+  const month = useMonthDonut(monthKey());
+  const showMonth = shown.donut && month.planned > 0;
   return (
     <>
       <div className="flex flex-col items-center text-center sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:text-left gap-4 mb-8 lg:mb-10">
@@ -102,26 +109,21 @@ export default function Today() {
           </div>
           <AtAGlance who={who} />
         </section>}
-        {/* Wide screens: routine and activity on the left, accounts and the month's money on the right.
-            Phones: one column, in the order below (the two columns are `contents` there, so `order` sorts them). */}
-        <div className={`flex flex-col gap-6 lg:gap-10 xl:items-start ${(shown.routine || shown.activity) && (shown.donut || shown.todo) ? "xl:grid xl:gap-x-8 xl:grid-cols-[minmax(0,1fr)_376px]" : ""}`}>
-          <div className="contents xl:flex xl:flex-col xl:gap-10 min-w-0">
-            {shown.routine && <section className="order-2 @container flex flex-col gap-4 min-w-0" aria-labelledby="today-routine">
-              <div className="flex items-baseline justify-between">
-                <h2 id="today-routine" className="text-lg font-medium">Routine</h2>
-                <Link to="/routine" className="text-sm text-muted hover:text-foreground">Full routine</Link>
-              </div>
-              {/* two cards side by side only when the column is wide enough for both */}
-              <div className={`grid gap-6 ${who.length > 1 ? "@2xl:grid-cols-2" : ""}`}>
-                {who.map((o) => <RoutineCard key={o} owner={o} date={date} />)}
-              </div>
-            </section>}
-            {shown.activity && <div className="order-3"><ActivityCard /></div>}
+        {shown.routine && <section className="@container flex flex-col gap-4 min-w-0" aria-labelledby="today-routine">
+          <div className="flex items-baseline justify-between">
+            <h2 id="today-routine" className="text-lg font-medium">Routine</h2>
+            <Link to="/routine" className="text-sm text-muted hover:text-foreground">Full routine</Link>
           </div>
-          <section className="contents xl:flex xl:flex-col xl:gap-10 min-w-0" aria-label="Money">
-            {shown.donut && <div className="order-4"><MonthDonut /></div>}
-            {shown.todo && <div className="order-3"><MonthTodo /></div>}
-          </section>
+          {/* two cards side by side only when there's room for both */}
+          <div className={`grid gap-6 ${who.length > 1 ? "@2xl:grid-cols-2" : ""}`}>
+            {who.map((o) => <RoutineCard key={o} owner={o} date={date} />)}
+          </div>
+        </section>}
+        {/* Wide screens: To do and the month side by side at one height, then Activity across both */}
+        <div className={`flex flex-col gap-6 lg:gap-10 ${shown.todo && showMonth ? "xl:grid xl:gap-x-6 xl:grid-cols-2" : ""}`}>
+          {shown.todo && <div className="min-w-0"><MonthTodo tabs={showMonth} /></div>}
+          {shown.activity && <div className="min-w-0 xl:order-last xl:col-span-full"><ActivityCard /></div>}
+          {showMonth && <div className="min-w-0"><MonthDonut {...month} beside={wide && shown.todo} /></div>}
         </div>
       </div>
     </>

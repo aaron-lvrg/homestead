@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { after, test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { askApi, calculate, cleanArgs, modelAddress, settleOwner, shrink, staysHome, withoutThinking } from "../server/ask.js";
 import { hideFigures } from "../src/features/ask/figures.js";
 
@@ -27,7 +30,7 @@ async function setup(script, { settings = {}, env = {} } = {}) {
   const ask = askApi({ env, send, readJson, getSetting: async (id, f) => store[id] ?? f, putSetting: async (id, v) => { store[id] = v; }, dropSetting: async (id) => { delete store[id]; },
     columns: { spends: new Set(["note", "amount"]) }, tools: [tool("get_summary", { left: 42 }), tool("query_table", [{ note: "hi" }], { table: { type: "string" } })] });
   const app = await listen((req, res) => ask.handle(req, res, req.url.split("/")[2]).catch((e) => send(res, 500, { error: e.message })));
-  const call = (method, path = "", body, headers = { "content-type": "application/json" }) => fetch(`${app}/ask${path}`, { method, headers, body: body && JSON.stringify(body) });
+  const call = (method, path = "", body, headers = { "content-type": "application/json" }, signal) => fetch(`${app}/ask${path}`, { method, headers, signal, body: body && JSON.stringify(body) });
   const chat = async (...messages) => (await (await call("POST", "", { messages: messages.map((m) => (typeof m === "string" ? { role: "user", content: m } : m)) })).text())
     .split("\n").filter(Boolean).map((l) => JSON.parse(l));
   return { model, seen, ran, store, call, chat };
@@ -127,15 +130,22 @@ test("asks for no thinking out loud, and copes with a server that doesn't know t
   assert.deepEqual(t.seen.map((x) => x.body.reasoning_effort), ["none", undefined, undefined]); // remembered the second time
 });
 
-test("pressing Stop stops the model too", async () => {
-  let gone;
-  const closed = new Promise((r) => { gone = r; });
-  const t = await setup([(res) => { res.writeHead(200, { "content-type": "text/event-stream" }); res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "One" } }] })}\n\n`); res.on("close", gone); }]);
-  const stop = new AbortController();
-  const res = await fetch(`${(await t.call("GET")).url}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }), signal: stop.signal });
-  await res.body.getReader().read();
-  stop.abort();
-  await closed;
+test("pressing Stop stops the model too, however long it has been quiet", async () => {
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc");
+  const began = (res) => { res.writeHead(200, { "content-type": "text/event-stream" }); res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "One" } }] })}\n\n`); };
+  for (const start of [began, () => {}]) { // part way through an answer, and before it says anything
+    let gone, asked;
+    const closed = new Promise((r) => { gone = r; }), reached = new Promise((r) => { asked = r; });
+    const t = await setup([(res) => { start(res); res.on("close", () => gone("stopped")); asked(); }]);
+    const stop = new AbortController();
+    const res = await t.call("POST", "", { messages: [{ role: "user", content: "hi" }] }, undefined, stop.signal);
+    await reached;
+    for (let i = 0; i < 5; i++) { await wait(20); gc(); } // Node forgets a signal nothing else holds on to
+    stop.abort();
+    assert.equal(await Promise.race([closed, wait(2000, "still running")]), "stopped", start === began ? "part way" : "before it starts");
+    assert.equal(res.status, 200);
+  }
 });
 
 test("setting it up: the key is never sent back, and only goes to the address it was saved for", async () => {

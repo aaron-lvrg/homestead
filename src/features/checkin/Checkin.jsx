@@ -82,7 +82,6 @@ export default function Checkin() {
           )}
           {key === monthKey() && <LeftoverSection />}
           {key === monthKey() && <BillsSection />}
-          {key === monthKey() && <BalanceCheckSection />}
           {lines.length === 0 ? (
             <Empty title="Nothing tracked weekly yet">
               Add a line for your flexible spending below, or mark an existing Needs or Wants line with the calendar button on the{" "}
@@ -114,6 +113,7 @@ export default function Checkin() {
             </details>
           </div>
 
+          {key === monthKey() && <BalanceCheckSection />}
         </div>
       )}
     </>

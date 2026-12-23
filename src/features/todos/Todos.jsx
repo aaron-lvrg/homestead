@@ -117,7 +117,7 @@ export default function Todos() {
       {todos.length === 0 ? (
         <Empty title="Nothing to do">Add anything you keep meaning to get round to. Give it a date and it shows on Today when it's due.</Empty>
       ) : (
-        <div ref={board} className="grid gap-4 md:grid-cols-3 items-start">
+        <div ref={board} className="grid gap-4 md:gap-6 md:grid-cols-3 items-start">
           {STATUSES.map(([status, label]) => {
             const cards = todos.filter((t) => t.status === status)
               .sort(status === "done" ? (a, b) => (b.done_at || "").localeCompare(a.done_at || "") : byDue);
@@ -152,15 +152,21 @@ export default function Todos() {
   );
 }
 
-export function TodosDue() {
-  const { db, visible, update } = useData();
+export function useTodosDue() {
+  const { db, visible } = useData();
   const today = isoDate();
   const open = visible(db.todos).filter((t) => t.status !== "done");
   const due = open.filter((t) => t.status === "doing" || (t.due && daysBetween(today, t.due) <= 7)).sort(byDue);
+  return { open, due, overdue: due.filter((t) => t.due && t.due < today).length };
+}
+
+export function TodosDue({ tabs, className = "" }) {
+  const { update } = useData();
+  const { open, due } = useTodosDue();
   return (
-    <div className="flex flex-col gap-1 border-t border-separator pt-5 mt-1">
+    <div className={`flex flex-col gap-1 border-t border-separator pt-5 mt-1 ${className}`}>
       <h3 className="text-sm text-muted flex justify-between">
-        <span>Your to-dos{open.length > due.length ? ` · ${open.length - due.length} more later` : ""}</span>
+        <span><span className={tabs ? "xl:hidden" : ""}>Your to-dos</span>{tabs && <span className="hidden xl:inline">Due soon</span>}{open.length > due.length ? ` · ${open.length - due.length} more later` : ""}</span>
         <Link to="/todos" className="hover:text-foreground">All to-dos</Link>
       </h3>
       {due.length === 0 ? <p className="text-sm text-muted py-2">{open.length ? "Nothing due this week" : "Nothing to do"}</p> : (

@@ -35,23 +35,26 @@ function Streak({ daily, set }) {
   );
 }
 
+// Up to six to a row, then split evenly, so no circle is left on a line of its own
+const perRow = (count) => Math.ceil(count / Math.ceil(count / 6));
+
 function HabitCircle({ item, on, onPress }) {
   const just = useJustDone(on);
   return (
     <button type="button" onClick={onPress} aria-pressed={on} aria-label={item.name} title={item.name}
-      className={`press size-12 shrink-0 rounded-full border-2 grid place-items-center text-xl transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+      className={`press w-full aspect-square @lg:size-12 shrink-0 rounded-full border-2 grid place-items-center text-xl transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
         on ? `border-accent bg-[color-mix(in_oklab,var(--accent)_32%,transparent)] ${just ? "tick-pop" : ""}` : "border-border hover:bg-default"}`}>
       <span aria-hidden>{item.emoji || <span className="text-[15px] font-medium">{item.name.trim().charAt(0).toUpperCase()}</span>}</span>
     </button>
   );
 }
 
-// One person's routine. Small by default: a circle per daily habit. Opened, it adds the names, the streak and the weekly goals.
+// One person's routine. Small on phones and tablets: a circle per daily habit. Open on computers, it adds the names, the streak and the weekly goals.
 // Which way it's left is remembered on each device. The Routine page has the month.
 export function RoutineCard({ owner, date }) {
   const { people, ownerColor } = useData();
   const { daily, weekly, set, toggle, checkinLast } = useRoutine(owner, date);
-  const [{ open }, setOpened] = useRemembered(`routine-open-${owner}`, { open: false });
+  const [{ open }, setOpened] = useRemembered(`routine-open-${owner}`, { open: window.matchMedia("(min-width: 64rem)").matches });
   const done = daily.filter((i) => set.has(`${i.id}|${date}`)).length;
   const score = dayScore(daily, set, date) ?? 0;
   // The day's moment: once every baseline item is ticked the card takes the lead glow,
@@ -77,8 +80,12 @@ export function RoutineCard({ owner, date }) {
       {/* the two versions swap places, so they share one slot with no gap between them */}
       <div className="-mx-2">
         <Reveal open={!open}>
-          <div className="px-2 py-0.5 flex flex-wrap gap-2.5">
-            {daily.map((i) => <HabitCircle key={i.id} item={i} on={set.has(`${i.id}|${date}`)} onPress={() => toggle(i)} />)}
+          <div className="@container px-2 py-0.5">
+            {daily.length > 0 && (
+              <div className="grid gap-2 @lg:flex @lg:flex-wrap @lg:gap-2.5" style={{ gridTemplateColumns: `repeat(${perRow(daily.length)}, minmax(0, 3rem))` }}>
+                {daily.map((i) => <HabitCircle key={i.id} item={i} on={set.has(`${i.id}|${date}`)} onPress={() => toggle(i)} />)}
+              </div>
+            )}
             {daily.length === 0 && <p className="text-sm text-muted">Nothing to do every day yet</p>}
           </div>
         </Reveal>

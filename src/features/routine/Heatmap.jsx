@@ -1,28 +1,15 @@
-import { useEffect, useState } from "react";
 import { addDays, isoDate, weekStart } from "../../../shared/dates.js";
 import { region } from "../../../shared/format.js";
 import { dayScore } from "../../../shared/routine.js";
+import { useMedia } from "../../hooks/useMedia.js";
 import { pct } from "./months.js";
-
-// Phones get half a year of squares, bigger screens a whole year.
-function useNarrow() {
-  const q = "(max-width: 639px)";
-  const [narrow, setNarrow] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q);
-    const on = () => setNarrow(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return narrow;
-}
 
 const shade = (s) => (s == null ? undefined : s === 0 ? "var(--color-default)"
   : `color-mix(in oklab, var(--accent) ${25 + s * 75}%, var(--surface))`);
 
 // GitHub-style grid: one column per week (Mon at the top), one square per day, darker = more of the baseline done.
 export function Heatmap({ daily, set, began, ym, onPick, label }) {
-  const narrow = useNarrow();
+  const narrow = useMedia("(max-width: 639px)"); // phones get half a year of squares, bigger screens a whole year
   const today = isoDate();
   const weeks = narrow ? 26 : 53;
   const start = addDays(weekStart(today), -7 * (weeks - 1));

@@ -16,18 +16,22 @@ The app is now called **Homestead** (it was Life Budget), with a new logo and a 
 - Net worth switches between **Savings** and **Everything**, which adds pensions, property, vehicles, loans and mortgages. "How it's worked out" explains the figure.
 - Correct a balance: open an account, or press the pencil on a debt, and say whether the old figure was wrong or the balance changed. **Past balances** lets you fix or delete older ones.
 - Debts page: what you owe over time and when each debt will be cleared.
-- Monthly budget has Plan, Joint account and Trends tabs, to show where the pay goes and how the joint account changes through the month.
+- Monthly budget has Plan and Joint account tabs, to show how the joint account changes through the month.
+- Insights is a new page: where the pay goes, what changed since last month in plain sentences, and your biggest costs. Year in review is now its Year tab.
 - Link a savings line in the budget to a pot, and the pot takes its monthly top-up from it.
 - Interest rates on pots and accounts count towards goal dates and the net worth projection. Loans and mortgages can have a monthly payment, which stops when they're cleared.
 - Bills can repeat every 2 or 6 months too.
-- Tap amounts on bills, joint payments and lists to add them up.
+- Add up: click any price, or **Add up** at the top, and a bar totals the ones you pick. It works on budgets, bills, the check-in, activity, pots, net worth, debts, lists and Insights.
+- On a computer, Income, Needs, Wants and Savings each have their own box, and budget lines read as plain figures until you point at or click one.
+- The weekly check-in goes bills, spending, then the balance check. Bills you tick stay in the list, greyed out, until next week.
 - Drag a budget line by its grip and the others slide out of the way. Lines can move between Needs and Wants too, by dragging or from the ⋯ menu, with Undo.
 
 **Home**
 - To-dos: a shared board (To do, Doing, Done), also shown on Today.
-- Activity: recent spends, bills and top-ups on Today, with a page for all of it.
+- Activity: your latest five spends, bills and top-ups on Today, with a page for all of it.
+- Today puts To do straight after your routine on phones, and beside the month's plan on a computer, with Activity across the full width underneath.
 - Food shop: **Next week** picks new meals and clears the list, with Undo.
-- Routine on Today is now a row of circles, one per daily habit. Tap the name above them to see everything, weekly goals included.
+- Routine on Today is now a row of circles, one per daily habit. Up to six fit on one line, and more split into even rows. Tap the name above them to see everything, weekly goals included. On a computer it starts opened.
 - Routine: a year heatmap for each person. A streak now counts any day with something ticked, not only full days.
 
 **Ask**
@@ -41,7 +45,7 @@ The app is now called **Homestead** (it was Life Budget), with a new logo and a 
 - If a phone can't be reached, the reminder is tried again every few minutes that day.
 
 **Look and feel**
-- One design in eight base colours, light or dark, with high contrast and compact options. It replaces the old styles, fonts and accent colours.
+- One design in quiet greys with nine accent colours to pick from, light or dark, with high contrast and compact options. It replaces the old styles, fonts and accent colours.
 - The menu is grouped into Home, Money and Grow, on phones too.
 - Hide every amount with the **Hide** button (the eye on phones), and choose what shows on Today for each device.
 

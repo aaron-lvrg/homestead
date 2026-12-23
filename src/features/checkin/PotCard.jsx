@@ -6,6 +6,7 @@ import { currencySymbol, money, sum } from "../../../shared/format.js";
 import { inPeriod, periodRange, weeksLeft } from "../../../shared/paydays.js";
 import { potPace } from "../../../shared/pots.js";
 import { Amount } from "../../components/Stat.jsx";
+import { Pickable } from "../../components/PickTotal.jsx";
 import { useData } from "../../data.jsx";
 
 // Logs a spend, or (in "add" mode) money put into the pot outside the plan, e.g. last month's leftover.
@@ -93,7 +94,7 @@ export function PotCard({ lines, monthKey: key }) {
           </span>
         </div>
         <div className="text-right">
-          <p className={`figure whitespace-nowrap ${left < 0 ? "text-danger" : ""}`}><Amount>{money(Math.abs(left))}</Amount></p>
+          <p className={`figure whitespace-nowrap ${left < 0 ? "text-danger" : ""}`}><Pickable id={`left:${line.id}`} name={`${title}, ${left < 0 ? "over" : "left"}`} amount={Math.abs(left)}><Amount>{money(Math.abs(left))}</Amount></Pickable></p>
           <p className="text-xs text-muted mt-1">{left < 0 ? "over" : "left"} of {money(budget)}</p>
           {added > 0 && <p className="text-xs text-muted">{money(planned)} + {money(added)} added</p>}
         </div>
@@ -123,7 +124,7 @@ export function PotCard({ lines, monthKey: key }) {
                 <span className="tabular-nums text-xs text-muted mr-2">{dateLabel(e.date)}</span>{e.note || "Spend"}
               </span>
               <span className="flex items-center gap-1">
-                <span className={`tabular-nums ${e.amount < 0 ? "text-success" : ""}`}>{e.amount < 0 ? `+${money(-e.amount)}` : money(e.amount)}</span>
+                <Pickable id={`spend:${e.id}`} name={e.note || title} amount={Number(e.amount)} className={e.amount < 0 ? "text-success" : ""}>{e.amount < 0 ? `+${money(-e.amount)}` : money(e.amount)}</Pickable>
                 <Button isIconOnly size="sm" variant="ghost" aria-label={`Remove ${e.note || "spend"} ${money(e.amount)}`}
                   className="text-muted sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                   onPress={() => remove("spends", e.id, `${e.note || "spend"}, ${money(Math.abs(e.amount))}`)}><TrashBin className="size-4" /></Button>

@@ -45,7 +45,7 @@ function ItemRow({ item }) {
           onCommit={(q) => update("list_items", item.id, { quantity: Math.max(1, Math.round(q || 1)) })} />
         <CommitInput label="Price each" type="number" prefix={currencySymbol()} value={item.price}
           onCommit={(price) => update("list_items", item.id, { price: price ?? 0 })} />
-        <span className="text-sm text-right pr-2"><Pickable id={`item:${item.id}`} amount={itemTotal(item)}>{money(itemTotal(item))}</Pickable></span>
+        <span className="text-sm text-right pr-2"><Pickable id={`item:${item.id}`} name={item.name || "Untitled"} amount={itemTotal(item)}>{money(itemTotal(item))}</Pickable></span>
       </div>
       <div className="col-start-2 col-span-2 sm:col-span-1 sm:col-start-auto flex items-center gap-1 min-w-0">
         <CommitInput label="Notes or link" value={item.notes} placeholder="Notes or link" className="flex-1 min-w-0"

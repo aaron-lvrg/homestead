@@ -4,7 +4,7 @@ import { Comments, Xmark } from "@gravity-ui/icons";
 import { Button, Spinner, Toast } from "@heroui/react";
 import { ConfirmHost } from "../components/ConfirmHost.jsx";
 import { PersonTabs } from "../components/people.jsx";
-import { clearPicks, PickTotal } from "../components/PickTotal.jsx";
+import { AddUpButton, PickTotal, stopAdding } from "../components/PickTotal.jsx";
 import { UnlockHost } from "../components/privacy.jsx";
 import { useData } from "../data.jsx";
 import Activity from "../features/activity/Activity.jsx";
@@ -57,7 +57,7 @@ export function Shell() {
   const section = pathname.split("/")[1];
   const { lockAll } = useData();
   useEffect(() => { lockAll(); }, [section]);
-  useEffect(() => { clearPicks(); window.scrollTo(0, 0); }, [pathname]); // the add-up total is per page; a new page starts at the top
+  useEffect(() => { stopAdding(); window.scrollTo(0, 0); }, [pathname]); // the add-up total is per page; a new page starts at the top
   const { ownerColor } = useData();
   const [colA, colB] = [ownerColor("a"), ownerColor("b")];
   useEffect(() => { const link = document.querySelector('link[rel="icon"]'); if (link) link.href = markIcon(colA, colB); }, [colA, colB]);
@@ -67,7 +67,7 @@ export function Shell() {
   if (db && needsWelcome(db, setting)) return <Welcome />;
 
   return (
-    <div style={panel && wide ? { "--panel": "380px" } : undefined} className={`min-h-dvh bg-background text-foreground lg:grid transition-[grid-template-columns] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
+    <div style={panel && wide ? { "--panel": "380px" } : undefined} className={`min-h-dvh bg-background text-foreground max-lg:flex max-lg:flex-col lg:grid transition-[grid-template-columns] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
       collapsed ? "lg:grid-cols-[68px_1fr]" : "lg:grid-cols-[260px_1fr]"}`}>
       <aside className="hidden lg:block sticky top-0 z-30 h-dvh border-r border-separator sidebar-tint">
         {/* the menu is laid out at its final width straight away, so nothing wraps or shifts while the sidebar slides */}
@@ -79,7 +79,7 @@ export function Shell() {
       <header className="lg:hidden sticky top-0 z-20 flex items-center gap-2 top-wash backdrop-blur px-3 pt-[env(safe-area-inset-top)] min-h-14">
         <PhoneMenu />
         <span className="font-medium truncate">{current}</span>
-        <div className="ml-auto flex items-center gap-1"><HideAmounts />
+        <div className="ml-auto flex items-center gap-1"><AddUpButton /><HideAmounts />
           {system?.ask && (pathname === "/ask"
             ? <Button isIconOnly size="sm" variant="ghost" className="text-muted" aria-label="Close Ask" onPress={() => navigate(cameFrom.current)}><Xmark className="size-4" /></Button>
             : <Button isIconOnly size="sm" variant="ghost" className="text-muted" aria-label="Ask" onPress={() => navigate("/ask")}><Comments className="size-4" /></Button>)}
@@ -89,15 +89,14 @@ export function Shell() {
       <ConfirmHost />
       <UnlockHost />
       <Toast.Provider placement="bottom" />
-      <PickTotal />
-
-      <div className={`min-w-0 flex flex-col transition-[padding] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${panel ? "2xl:pr-[380px]" : ""}`}>
+      <div className={`min-w-0 flex-1 flex flex-col transition-[padding] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${panel ? "2xl:pr-[380px]" : ""}`}>
       <div className="hidden lg:block sticky top-0 z-20 top-wash backdrop-blur border-b border-separator">
         <div className="max-w-[1536px] w-full mx-auto px-10 h-14 flex items-center justify-between gap-4">
           <span className="text-sm text-muted">{current}</span>
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-3 text-xs text-muted"><span aria-hidden className="max-xl:hidden">Showing</span><PersonTabs label="Whose things to show" /></span>
             <div className="flex items-center gap-1">
+              <AddUpButton named />
               <HideAmounts named />
               {system?.ask && <Button id="ask-button" size="sm" variant={panel ? "secondary" : "ghost"} aria-expanded={panel} aria-controls="ask-panel" onPress={() => showAsk(!panel)}><Comments className="size-4" />Ask</Button>}
             </div>
@@ -122,11 +121,13 @@ export function Shell() {
             <Route path="/whats-new" element={<WhatsNew />} />
             <Route path="/money" element={<Navigate to="/" replace />} />
             <Route path="/accounts/allowances" element={<Navigate to="/accounts?allowances=1" replace />} />
+            <Route path="/review" element={<Navigate to="/insights?view=year" replace />} />
             <Route path="/month" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Today />} />
           </Routes>
         )}
       </main>
+      <PickTotal />
       </div>
       {system?.ask && wide && <AskPanel open={panel} onClose={closeAsk} />}
     </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, CircleCheck, Plus } from "@gravity-ui/icons";
 import { Button, Tabs, toast } from "@heroui/react";
 import { billGroup, monthBills, monthTotals } from "../../../shared/budget.js";
@@ -7,7 +7,6 @@ import { addMonths, monthLabel } from "../../../shared/dates.js";
 import { money, sum } from "../../../shared/format.js";
 import { isCalendarMonths, monthKey, periodLabel, periodRange } from "../../../shared/paydays.js";
 import { DEFAULT_PAID_FROM } from "../../../shared/split.js";
-import { TrackBars } from "../../components/charts/TrackBars.jsx";
 import { confirmDelete } from "../../components/ConfirmHost.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { Empty, Section } from "../../components/Section.jsx";
@@ -17,7 +16,6 @@ import { useData } from "../../data.jsx";
 import { BillForm } from "../bills/Bills.jsx";
 import { checkedInThisWeek } from "../checkin/status.js";
 import { BillsLine } from "./BillsLine.jsx";
-import { Breakdowns } from "./Breakdowns.jsx";
 import { GROUPS } from "./groups.js";
 import { JointCashFlow } from "./JointCashFlow.jsx";
 import { JointPanel } from "./JointPanel.jsx";
@@ -26,7 +24,7 @@ import { SortableLines } from "./SortableLines.jsx";
 import { useLineDrag } from "./useLineDrag.js";
 import { useShare } from "./useShare.js";
 import { useStartMonth } from "./useStartMonth.js";
-import { JointPayments, MoneyFlow } from "./WhoPays.jsx";
+import { JointPayments } from "./WhoPays.jsx";
 
 function MonthNotes({ monthKey: key }) {
   const { db, update } = useData();
@@ -52,8 +50,8 @@ export default function Budget() {
   const { db, create, remove, drop, visible, setting, owner, setOwner, people, ownerColor, update } = useData();
   const [params, setParams] = useSearchParams();
   const key = params.get("m") || monthKey();
-  // tabs: Plan (the lines), Joint account (who pays, cash flow), Trends (month by month). Kept in the address.
-  const view = ["plan", "joint", "trends"].includes(params.get("view")) ? params.get("view") : "plan";
+  // tabs: Plan (the lines), Joint account (who pays, cash flow). Kept in the address.
+  const view = ["plan", "joint"].includes(params.get("view")) ? params.get("view") : "plan";
   const go = (n) => setParams({ m: addMonths(key, n), ...(view !== "plan" ? { view } : {}) });
   const setView = (v) => setParams({ ...(params.get("m") ? { m: key } : {}), ...(v !== "plan" ? { view: v } : {}) }, { replace: true });
   const startMonth = useStartMonth();
@@ -82,10 +80,7 @@ export default function Budget() {
   const left = income - plannedOut;
   const earlier = db.budget_months.map((m) => m.id).filter((id) => id < key).sort().at(-1);
 
-  const trend = db.budget_months.map((m) => m.id).sort().slice(-12).map((id) => {
-    const t = monthTotals(db, visible, id, share);
-    return { label: monthLabel(id, true), planned: t.plannedOut, actual: t.actualOut };
-  });
+  if (params.get("view") === "trends") return <Navigate to={`/insights${params.get("m") ? `?m=${key}` : ""}`} replace />; // where it used to be
 
   return (
     <>
@@ -121,7 +116,7 @@ export default function Budget() {
             <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
               <Tabs.ListContainer className="w-full sm:w-fit">
                 <Tabs.List aria-label="Budget views" className="w-full sm:w-auto">
-                  {[["plan", "Plan"], ["joint", "Joint account"], ["trends", "Trends"]].map(([id, label]) => (
+                  {[["plan", "Plan"], ["joint", "Joint account"]].map(([id, label]) => (
                     <Tabs.Tab key={id} id={id} className="flex-1 px-2 sm:px-4 min-h-10 whitespace-nowrap">{label}<Tabs.Indicator /></Tabs.Tab>
                   ))}
                 </Tabs.List>
@@ -136,22 +131,12 @@ export default function Budget() {
               <JointPayments monthKey={key} />
               <JointCashFlow monthKey={key} />
             </Tabs.Panel>
-            <Tabs.Panel id="trends" className="flex flex-col gap-6 p-0 pt-6">
-              <MoneyFlow monthKey={key} />
-              {trend.length > 1 ? (
-                <Section title="Month by month" description="Planned spending and saving vs what actually went out">
-                  <TrackBars data={trend} valueKey="actual" trackKey="planned" title={`Spent and saved over ${trend.length} months`}
-                    valueLabel="Actual" trackLabel="Planned" />
-                </Section>
-              ) : <Empty title="Not enough months yet">Once you've budgeted two months, they'll show here side by side.</Empty>}
-              <Breakdowns monthKey={key} />
-            </Tabs.Panel>
             <Tabs.Panel id="plan" className="flex flex-col gap-6 p-0 pt-6">
           <datalist id="paid-from-places">
             {[...new Set([DEFAULT_PAID_FROM, ...db.budget_lines.map((l) => l.paid_from).filter(Boolean)])].map((p) => <option key={p} value={p} />)}
           </datalist>
 
-          <div ref={lift.box} className="flex flex-col gap-6">
+          <div ref={lift.box} className="@container flex flex-col gap-6">
           {GROUPS.map((g) => {
             const rows = by(g.id);
             const groupBills = g.id === "needs" || g.id === "wants"
@@ -160,19 +145,19 @@ export default function Budget() {
             const pct = income > 0 ? Math.round((planned / income) * 100) : 0;
             const target = split[g.id];
             return (
-              <div key={g.id} data-group={g.id} className={`rounded-2xl transition-shadow ${lift.drag?.over === g.id ? "line-target" : ""}`}>
+              <div key={g.id} data-group={g.id} className={`budget-group rounded-3xl transition-shadow ${lift.drag?.over === g.id ? "line-target" : ""}`}>
               <Section title={`${g.label} · ${money(planned)}`} description={g.help}
                 action={g.id !== "income" && income > 0 && (
                   <span className={`text-xs tabular-nums whitespace-nowrap ${pct > target && g.id !== "savings" ? "text-warning" : "text-muted"}`}>
                     {pct}% of income · aim {target}%
                   </span>
                 )}>
+                <div className="flex flex-col">
                 {(rows.length > 0 || g.id === "needs") && (
-                  <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_8rem_7.5rem_7.5rem_6rem_auto] gap-2 text-xs text-muted pb-1">
-                    <span className="pl-6">Item</span><span>Whose</span><span>Planned</span><span>Actual</span><span className="text-right">Difference</span><span className="text-right">Actions</span>
+                  <div className="hidden @3xl:grid grid-cols-[minmax(0,1fr)_8rem_7.5rem_7.5rem_6rem_4rem] gap-2 text-xs text-muted pb-2 border-b border-separator">
+                    <span className="pl-9">Item</span><span className="pl-3">Whose</span><span className="pr-3 text-right">Planned</span><span className="pr-3 text-right">Actual</span><span className="text-right">Difference</span><span className="sr-only">Actions</span>
                   </div>
                 )}
-                <div className="flex flex-col sm:gap-4">
                 {groupBills && (groupBills.items.length > 0 || g.id === "needs") && (
                   <BillsLine bills={groupBills} monthKey={key} title={g.id === "wants" ? "Subscriptions" : "Bills"} onEditBill={setEditBill} />
                 )}

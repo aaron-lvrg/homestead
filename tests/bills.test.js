@@ -6,6 +6,7 @@ import { monthTotals, visibleFor } from "../shared/budget.js";
 import { addDays, addMonths } from "../shared/dates.js";
 import { setPayday } from "../shared/paydays.js";
 import { shareWeight } from "../shared/split.js";
+import { billsToConfirm } from "../src/features/checkin/status.js";
 
 test("dates and bills", () => {
   assert.equal(addMonths("2026-11", 3), "2027-02");
@@ -84,4 +85,13 @@ test("MCP: bill frequencies are listed, and a refused bill comes back as an erro
     assert.match(bad.content[0].text, /Unknown bill frequency "bimonthly"/);
     assert.ok(!(await call("tools/call", { name, arguments: { table: "bills", id: "1", data: { frequency: "every-2-months" } } })).isError);
   }
+});
+
+test("the check-in lists this week's bills and any still unticked, and drops ticked ones the week after", () => {
+  const bill = (id, start_date) => ({ id, name: id, amount: 10, owner: "joint", frequency: "monthly", active: true, start_date });
+  const db = { bills: [bill("water", "2026-01-18"), bill("gym", "2026-01-01"), bill("phone", "2026-01-28")],
+    bill_payments: [{ id: "p", bill_id: "water", due_date: "2026-12-18", status: "paid", amount: 10, created_at: "2026-12-23T09:00:00Z" }] };
+  const on = (today) => billsToConfirm(db, (rows) => rows, today).filter((i) => i.date >= "2026-12-01").map((i) => `${i.bill.id}${i.payment ? " ticked" : ""}`);
+  assert.deepEqual(on("2026-12-23"), ["gym", "water ticked"]);
+  assert.deepEqual(on("2026-12-30"), ["gym", "phone"]);
 });

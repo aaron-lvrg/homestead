@@ -17,7 +17,7 @@ export function JointCashFlow({ monthKey: key }) {
   const { db, setting, setSetting, people } = useData();
   const [showAll, setShowAll] = useState(false);
   const [hover, setHover] = useState(null);
-  const [lineC, lowC, okC, surface, sep] = useResolvedColors(["var(--color-accent)", "var(--color-danger)", "var(--color-success)", "var(--color-surface)", "var(--color-border)"]);
+  const [lineC, lowC, okC, surface, sep] = useResolvedColors(["var(--accent-chart)", "var(--color-danger)", "var(--color-success)", "var(--color-surface)", "var(--color-border)"]);
   const plan = jointPlan(db, setting, key);
   const g = plan.groups.find((x) => x.name === DEFAULT_PAID_FROM);
   if (!g || !g.total) return null;

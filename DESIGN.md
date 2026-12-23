@@ -1,17 +1,21 @@
 # Homestead design rules
 
 The principles come from Mercury's design file in [awesome-design-md](https://github.com/VoltAgent/awesome-design-md).
-We also borrowed the page layout from their live demo (demo.mercury.com). The colours and rounded cards are Homestead's own.
+We also borrowed the page layout from their live demo (demo.mercury.com). The quiet greys and outlined cards follow it too. The accents, fonts and square markers are Homestead's own.
 
 ## Layout
 
 - A card is one thing you can open or act on: a pot, a goal, a debt, a list, a to-do. Page sections and number rows are not cards.
-- `Section` sits on the page with a thin line above it. Today is the exception: it's a dashboard, so its sections are cards, with the heading above the card, 40px between sections and 24px inside them on desktop. `main` has the `flat` class on every other page.
+- `Section` sits on the page with a thin line above it. Today is the exception: it's a dashboard, so its sections are cards, with the heading above the card, 40px between sections and 24px inside them on desktop. What needs doing comes before what's already happened: To do sits above Activity on phones, and beside the month on wide screens, both the same height, with tabs in To do to keep it short. Activity is a plain full-width table there, not a card. `main` has the `flat` class on every other page.
+- Blocks side by side are always 24px apart (`gap-6`), on every page, so columns line up from one row to the next. Only things inside a block sit closer: form fields, table cells, buttons.
 - In a `stat-row`, the first `Stat` is the page's one big number and the rest are small beside it. Put the number people came for first.
 - Lists of transactions read like a bank statement: date, icon and name, amount, then the quieter details. On phones the details fold under the name.
 - Phones use the same menu as the desktop sidebar, sliding in from the button at the top left, with every sub-page showing. There is no bottom bar. The "Showing" switcher (whose money, to-dos and routine you see) is in there too, and only appears in the top bar when one person is picked.
 - On phones a page's buttons stay on one row and swipe if they need to, with the main one first.
-- Budget lines on phones all use `PhoneRow`: icon, name over details, amount over status, menu. Same row for a bill, a bill inside a group and a line you typed.
+- On a computer the budget's four groups each get a thin outlined box with no fill, like Mercury's Money in and Money out, with one line under the column headings. A filled card is still for one thing you can open.
+- A checked bill stays where it is, greyed, until the next check-in.
+- Budget lines on a computer read as plain text (`quiet-line`). A field shows its box when you point at it, and the whole line does while you type.
+- Budget lines on phones, and anywhere under 768px of room, use `PhoneRow`: icon, name over details, amount over status, menu. Same row for a bill, a bill inside a group and a line you typed.
 - Tables have a plain heading row over a line, with no filled bar and no card around them.
 
 ## Buttons
@@ -38,16 +42,18 @@ We also borrowed the page layout from their live demo (demo.mercury.com). The co
 
 ## Colour and surfaces
 
-- One look, tinted by a base colour (navy unless you change it). Each base is a hue, a tint strength and an accent in `index.css`. To add one, add it there and to `BASES` in `features/settings/Appearance.jsx`.
-- Use the theme's colours (`bg-surface`, `bg-default`, `text-muted`), never a fixed grey, so every base colour and both themes work.
+- One look: near-neutral greys with a very faint violet in them, the same for everyone, and one accent (blue unless you change it). The accents are in `index.css`. To add one, add it there and to `ACCENTS` in `features/settings/Appearance.jsx`.
+- Use the theme's colours (`bg-surface`, `bg-default`, `text-muted`), never a fixed grey, so both themes and high contrast work.
 - Text needs at least 4.5:1 contrast on the page and on its button, in light and dark.
-- Cards stand out by tone, with no border. To-do cards keep a thin one, so they look like something you can pick up.
+- Cards are a hair lighter than the page at night and white in the day, with a very thin outline (`--surface-shadow`). No shadows or gradients, except the soft accent light behind the greeting on Today. That is the one flourish, so don't add another. The menu is a touch darker than the page.
+- Charts draw with `--accent-chart`: the accent, or a deeper shade where it would be too pale on white.
 - The accent is for the solid button, ticks, progress and charts. In the menu, the current page is a soft grey with an accent icon. Green, amber and red only mean good, check and bad.
 - Corners: 12px for cards and boxes (`rounded-3xl`), 16px for dialogs, 8px for inputs, menu rows and small boxes (`rounded-2xl`), 10px for switchers. Only buttons, switches, small labels and progress bars are full pills.
 - One marker shape everywhere, a slightly rounded square: `swatch` in `index.css`. Legends, owners, transaction icons, ticks, colour pickers, points on a chart, and the two people in the logo. The one circle is a daily habit on Today, because it's a button with an icon in it.
 
 ## Amounts
 
+- Wrap a price in a list or on a card in `Pickable`, with a name, so it can be added up. Not totals of the same list.
 - Always print amounts with `money()` or `money0()`, so the hide-amounts button covers them.
 
 ## Forms and settings

@@ -49,10 +49,12 @@ It's a single small Node server and Postgres. There's no bank sync, no telemetry
 - **Weekly check-in** (Friday by default, any day you like): log the week's spending against weekly pots. You can import a CSV from your bank instead of typing it all in. Once a month it also asks you to check every account and pot against the bank.
 - **Savings pots** with goals and monthly amounts. A pot can be password-private, for surprises.
 - **Net worth** over time, as savings only or with everything (pensions, property, vehicles, loans and mortgages), with a projection, debt payoff and (UK) ISA/pension allowances.
-- **Budget lists** (Christmas, a holiday), a **life planner** for bigger goals, and a **year in review**.
+- **Budget lists** (Christmas, a holiday) and a **life planner** for bigger goals.
+- **Insights**: where the pay goes, what changed since last month in plain sentences, your biggest costs, and how the year went.
+- **Add up**: click any prices to total them, like "what do our subscriptions come to?"
 - **Food shop**: shuffle the week's meals and get one merged shopping list, sorted by aisle. **Next week** starts a fresh one.
 - **To-dos**: a shared drag-and-drop board (To do, Doing, Done).
-- **Your look**: light, dark or match the device, eight base colours that tint the whole app, a high contrast option, and comfy or compact density, chosen per device. An eye button hides every amount when someone's looking over your shoulder.
+- **Your look**: light, dark or match the device, nine accent colours, a high contrast option, and comfy or compact density, chosen per device. An eye button hides every amount when someone's looking over your shoulder.
 - **Today**: an at-a-glance row (bills due this week, left to spend, net worth, routine streak), then both of your daily routines, your to-dos and the month's money jobs, and recent activity. Choose which sections show.
 - **Ask**: chat about your money, meals, routine and to-dos with an AI model you choose, including one running at home. Off until you set it up. See [Ask](#ask-your-own-ai-model).
 - **Routine**: a daily baseline and weekly goals for each of you, with streaks.
@@ -121,7 +123,7 @@ The phone notification helper (`/sw.js`) and the app's static files load without
 
 ### Currency and region
 
-**Settings → General → Currency and region** sets the currency and the number and date format. **UK extras** (ISA/LISA/pension allowances, the April tax year in Year in review, England & Wales bank holidays for "last working day" paydays) are on by default, and you can switch them off.
+**Settings → General → Currency and region** sets the currency and the number and date format. **UK extras** (ISA/LISA/pension allowances, the April tax year in Insights, England & Wales bank holidays for "last working day" paydays) are on by default, and you can switch them off.
 
 ## Updating
 

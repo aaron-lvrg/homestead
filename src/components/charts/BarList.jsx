@@ -3,8 +3,9 @@ import { ChevronLeft, ChevronRight } from "@gravity-ui/icons";
 import { Button } from "@heroui/react";
 import { money0 } from "../../../shared/format.js";
 import { Dot } from "../Mark.jsx";
+import { Pickable } from "../PickTotal.jsx";
 
-// Ranked rows with a share bar behind each label (BoardUI's bar list). items: [{ label, value, color?, note? }]
+// Ranked rows with a share bar behind each label (BoardUI's bar list). items: [{ id, label, value, color?, note? }]
 // paged: show a page at a time with ‹ ›. On wide screens the page holds as many rows as fit the space the card
 // is given (so it lines up with the cards beside it); on narrow screens it's 8 rows.
 const BAR_ROW = 42; // one row (36px) plus the gap
@@ -28,12 +29,12 @@ export function BarList({ items, limit = 8, paged = false }) {
   const pages = Math.max(1, Math.ceil(items.length / per));
   const p = Math.min(page, pages - 1);
   const shown = paged ? items.slice(p * per, (p + 1) * per) : all ? items : items.slice(0, limit);
-  const rows = shown.map((it, i) => (
-    <div key={`${it.label}-${i}`} className="relative flex items-center justify-between gap-3 px-3 py-2 text-sm shrink-0">
+  const rows = shown.map((it) => (
+    <div key={it.id} className="relative flex items-center justify-between gap-3 px-3 py-2 text-sm shrink-0">
       <span aria-hidden className="absolute inset-y-0 left-0 rounded-xl bg-default transition-[width] duration-500"
         style={{ width: `${max ? Math.max(4, (it.value / max) * 100) : 0}%` }} />
       <span className="relative truncate flex items-center gap-2">{it.color && <Dot color={it.color} />}{it.label}{it.note && <span className="text-xs text-muted"> · {it.note}</span>}</span>
-      <span className="relative tabular-nums font-medium">{money0(it.value)}</span>
+      <Pickable id={`cost:${it.id}`} name={it.label} amount={it.value} className="font-medium">{money0(it.value)}</Pickable>
     </div>
   ));
   if (paged) return (

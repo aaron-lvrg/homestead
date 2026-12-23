@@ -11,6 +11,7 @@ import { money, sum } from "../../../shared/format.js";
 import { monthKey, periodRange } from "../../../shared/paydays.js";
 import { streak, tickSet } from "../../../shared/routine.js";
 import { jointPlan } from "../../../shared/split.js";
+import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { InfoTip } from "../../components/InfoTip.jsx";
 import { Reveal } from "../../components/Reveal.jsx";
 import { Section } from "../../components/Section.jsx";
@@ -24,7 +25,7 @@ import { useStartMonth } from "../budget/useStartMonth.js";
 import { useBalanceCheck } from "../checkin/BalanceCheck.jsx";
 import { billsToConfirm, checkedInThisWeek } from "../checkin/status.js";
 import { pendingTopups, TopupList } from "../pots/TopupList.jsx";
-import { TodosDue } from "../todos/Todos.jsx";
+import { TodosDue, useTodosDue } from "../todos/Todos.jsx";
 
 function Task({ done, title, children }) {
   return (
@@ -130,10 +131,14 @@ function OpenableTask({ title, summary, open, onToggle, children }) {
 }
 
 // The month's jobs. Only what's still to do is listed (one line each, the first one open); finished ones are counted underneath.
-export function MonthTodo() {
+// `tabs`: on wide screens, show the money jobs or your own to-dos, one at a time.
+// Both stay in the layout, one on top of the other, so the card is as tall as the longer one and nothing moves when you switch.
+export function MonthTodo({ tabs }) {
   const { db, visible, setting, people } = useData();
   const startMonth = useStartMonth();
   const [openTitle, setOpenTitle] = useState(null); // null = the first one
+  const [tab, setTab] = useState("money");
+  const mine = useTodosDue();
   const leftovers = useLeftovers();
   const key = monthKey();
   const prevKey = addMonths(key, -1);
@@ -181,13 +186,19 @@ export function MonthTodo() {
   const done = tasks.length - open.length;
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="today-todo">
+    <section className="flex flex-col gap-4 h-full" aria-labelledby="today-todo">
       <div className="flex items-baseline justify-between">
         <h2 id="today-todo" className="text-lg font-medium">To do <InfoTip label="About To do">This month's money jobs (a few minutes a month keeps every number honest), then your own to-dos that are due soon</InfoTip></h2>
         <span className="text-sm text-muted">{monthLabel(key)}</span>
       </div>
-      <Card className="p-4 sm:p-6 gap-4">
-      <h3 className="text-sm text-muted -mb-2">This month's money</h3>
+      <Card className="flex-1 p-4 sm:p-6 gap-4">
+      {tabs && <div className="hidden xl:flex"><FilterTabs label="Which to-dos" value={tab} onChange={setTab} options={[
+        ["money", "This month's money", open.length],
+        ["mine", <>Your to-dos{mine.overdue > 0 && <span className="ml-1.5 text-danger">{mine.overdue} overdue</span>}</>, mine.overdue ? null : mine.due.length],
+      ]} /></div>}
+      <div className={`flex flex-col gap-4 ${tabs ? "xl:grid xl:items-start xl:*:[grid-area:1/1]" : ""}`}>
+      <div className={`flex flex-col gap-4 min-w-0 ${tabs && tab !== "money" ? "xl:invisible xl:opacity-0" : ""}`}>
+      <h3 className={`text-sm text-muted -mb-2 ${tabs ? "xl:hidden" : ""}`}>This month's money</h3>
       {open.length === 0 ? <p className="text-sm text-muted flex items-center gap-2"><Tick done className="size-5" />All done for now</p> : (
         <ul className="flex flex-col">
           {open.map(([, , title, body, summary], i) => {
@@ -200,7 +211,9 @@ export function MonthTodo() {
         </ul>
       )}
       {done > 0 && open.length > 0 && <p className="text-xs text-muted">{done} more already done this month</p>}
-      <TodosDue />
+      </div>
+      <TodosDue tabs={tabs} className={tabs ? `xl:border-0 xl:pt-0 xl:mt-0 ${tab !== "mine" ? "xl:invisible xl:opacity-0" : ""}` : ""} />
+      </div>
       </Card>
     </section>
   );

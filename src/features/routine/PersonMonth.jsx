@@ -56,7 +56,7 @@ export function PersonMonth({ owner, ym, setYm }) {
         label={`${people[owner]}: baseline done ${pct(yearAvg)} of days over the last year`} />
 
       {past.length > 0 && (
-        <div className="grid gap-x-8 gap-y-4 md:grid-cols-2 border-t border-separator pt-4">
+        <div className="grid gap-x-6 gap-y-4 md:grid-cols-2 border-t border-separator pt-4">
           <section className="flex flex-col">
             <h3 className="text-xs font-medium text-muted mb-1">{monthName} · baseline days done</h3>
             {daily.map((i) => {

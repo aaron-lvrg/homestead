@@ -97,11 +97,11 @@ export default function Bills() {
                 ),
                 due: <span className="text-sm text-muted tabular-nums whitespace-nowrap">{b.active ? dueText(b.due, today) : "Paused"}</span>,
                 amount: w(b) < 1
-                  ? <span className="flex flex-col items-end"><Pickable id={`bill:${b.id}`} amount={b.amount * w(b)} className="text-sm font-medium">{money(b.amount * w(b))}</Pickable>
+                  ? <span className="flex flex-col items-end"><Pickable id={`bill:${b.id}`} name={b.name || "Untitled"} amount={b.amount * w(b)} className="text-sm font-medium">{money(b.amount * w(b))}</Pickable>
                       <span className="text-[11px] text-muted tabular-nums">of {money(b.amount)} joint</span></span>
-                  : <Pickable id={`bill:${b.id}`} amount={Number(b.amount)} className="text-sm font-medium">{money(b.amount)}</Pickable>,
+                  : <Pickable id={`bill:${b.id}`} name={b.name || "Untitled"} amount={Number(b.amount)} className="text-sm font-medium">{money(b.amount)}</Pickable>,
                 frequency: <span className="text-sm text-muted">{FREQ_LABEL[b.frequency]}</span>,
-                monthly: <span className="text-sm text-muted tabular-nums">{money(billMonthly(b) * w(b))}</span>,
+                monthly: <Pickable id={`bill:${b.id}:month`} name={`${b.name || "Untitled"}, a month`} amount={billMonthly(b) * w(b)} className="text-sm text-muted">{money(billMonthly(b) * w(b))}</Pickable>,
               })[col]} />
           </Section>
         </div>

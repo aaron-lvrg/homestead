@@ -1,22 +1,28 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Input, Label, ListBox, Select } from "@heroui/react";
 import { PALETTE } from "../../shared/colors.js";
 
 // Text/number input that saves on blur or Enter, not on every keystroke.
-export function CommitInput({ value, onCommit, type = "text", label, className = "", placeholder, prefix }) {
+// show: how to print the value while it isn't being typed in, e.g. "£2,850.00" for 2850.
+export function CommitInput({ value, onCommit, type = "text", label, className = "", placeholder, prefix, show }) {
   const [v, setV] = useState(value ?? "");
   useEffect(() => setV(value ?? ""), [value]);
+  const justClicked = useRef(false); // the figure you click isn't laid out like the one you then edit, so the first click selects it all
   const commit = () => {
     const out = type === "number" ? (v === "" ? null : Number(v)) : v;
     if (out !== (value ?? (type === "number" ? null : ""))) onCommit(out);
   };
   return (
     <div className={`relative ${className}`}>
-      {prefix && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm pointer-events-none">{prefix}</span>}
       <Input aria-label={label} type={type} step={type === "number" ? "0.01" : undefined} inputMode={type === "number" ? "decimal" : undefined}
-        value={v} placeholder={placeholder} className={`w-full ${prefix ? "pl-7" : ""} ${type === "number" ? "tabular-nums" : ""}`}
+        value={v} placeholder={placeholder} className={`w-full peer ${prefix ? "pl-7" : ""} ${type === "number" ? "tabular-nums" : ""} ${show ? "not-focus:text-transparent not-focus:placeholder:text-transparent" : ""}`}
         onChange={(e) => setV(e.target.value)} onBlur={commit}
+        onFocus={() => { justClicked.current = !!show; }}
+        onClick={(e) => { if (justClicked.current) e.currentTarget.select(); justClicked.current = false; }}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+      {prefix && <span className={`absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm pointer-events-none ${show ? "hidden peer-focus:block" : ""}`}>{prefix}</span>}
+      {show && <span aria-hidden className={`absolute inset-0 px-3 flex items-center justify-end text-sm tabular-nums pointer-events-none peer-focus:hidden ${v === "" ? "text-muted" : ""}`}>
+        {v === "" ? placeholder : show(v)}</span>}
     </div>
   );
 }

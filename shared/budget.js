@@ -69,8 +69,8 @@ export function monthTotals(db, visible, key, weight = NO_SHARE) {
 export function monthBreakdown(db, visible, key, weight = NO_SHARE) {
   const lines = visible(db.budget_lines.filter((l) => l.month === key));
   const items = [
-    ...lines.filter((l) => OUT.includes(l.grp)).map((l) => ({ name: l.name || "Untitled", grp: l.grp, amount: l.planned * weight(l, key) })),
-    ...monthBills(db, visible, key, weight).items.map((i) => ({ name: i.bill.name || "Bill", grp: billGroup(i.bill), amount: Number(i.bill.amount) * weight(i.bill, key), bill: true })),
+    ...lines.filter((l) => OUT.includes(l.grp)).map((l) => ({ id: l.id, name: l.name || "Untitled", grp: l.grp, amount: l.planned * weight(l, key) })),
+    ...monthBills(db, visible, key, weight).items.map((i) => ({ id: `${i.bill.id}:${i.date}`, name: i.bill.name || "Bill", grp: billGroup(i.bill), amount: Number(i.bill.amount) * weight(i.bill, key), bill: true })),
   ].filter((i) => i.amount > 0).sort((a, b) => b.amount - a.amount);
   const groups = Object.fromEntries(OUT.map((g) => [g, sum(items.filter((i) => i.grp === g), "amount")]));
   return { income: sum(lines.filter((l) => l.grp === "income").map((l) => l.planned * weight(l, key))), groups, items };

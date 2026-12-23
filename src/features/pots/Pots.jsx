@@ -62,7 +62,7 @@ export default function Pots() {
                 {chart && (
                   <Section title="Over time" className="min-w-0">
                     <TrendChart data={series} height={220} headline="In your pots now"
-                      series={[{ key: "value", label: "In your pots", color: "var(--color-accent)" }]} />
+                      series={[{ key: "value", label: "In your pots", color: "var(--accent-chart)" }]} />
                   </Section>
                 )}
                 {pending.length > 0 && (

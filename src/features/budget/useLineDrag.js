@@ -57,7 +57,7 @@ export function useLineDrag(onDrop) {
       copy.setAttribute("aria-hidden", "true");
       copy.inert = true;
       copy.removeAttribute("data-line-id");
-      copy.className = "line-lifted";
+      copy.className = "line-lifted @container"; // the row picks its layout from the width of its container
       Object.assign(copy.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px` });
       document.body.append(copy);
       document.documentElement.classList.add("dragging-line");

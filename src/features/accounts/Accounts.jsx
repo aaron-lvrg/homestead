@@ -17,6 +17,7 @@ import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { FormModal, useEditor } from "../../components/FormModal.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { OwnerChip, useOwnerOptions } from "../../components/people.jsx";
+import { Pickable } from "../../components/PickTotal.jsx";
 import { Empty, Meta, Section } from "../../components/Section.jsx";
 import { Stat } from "../../components/Stat.jsx";
 import { useData } from "../../data.jsx";
@@ -136,7 +137,7 @@ export default function Accounts() {
                   ),
                   type: <span className="text-sm text-muted">{typeLabel(a.type)}</span>,
                   updated: <span className={`text-xs tabular-nums ${b && inPeriod(b.date, monthKey()) ? "text-muted" : "text-warning"}`}>{b ? dateLabel(b.date) : "Never"}</span>,
-                  balance: <span className="text-sm font-medium tabular-nums whitespace-nowrap">{isDebt(a.type) && "−"}{money(b?.balance ?? 0)}</span>,
+                  balance: <Pickable id={`account:${a.id}`} name={a.name} amount={(isDebt(a.type) ? -1 : 1) * Number(b?.balance ?? 0)} className="text-sm font-medium whitespace-nowrap">{isDebt(a.type) && "−"}{money(b?.balance ?? 0)}</Pickable>,
                 })[col];
               }} />
           </Section>
