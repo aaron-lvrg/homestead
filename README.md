@@ -9,13 +9,15 @@ A self-hosted money and life planner for a couple. You plan the month together, 
 
 It's a single small Node server and Postgres. There's no bank sync, no telemetry and no cloud account. Your data stays on your server.
 
-![Today: key numbers, both routines, to-dos and recent activity](docs/today.png)
+![Today: key numbers, both routines, to-dos and this month's plan](docs/today.png)
 
 | Monthly budget | Weekly check-in |
 | --- | --- |
 | ![Monthly budget](docs/budget.png) | ![Weekly check-in](docs/checkin.png) |
 | **Savings pots** | **Net worth** |
 | ![Savings pots](docs/pots.png) | ![Net worth](docs/networth.png) |
+| **Insights** | **Add up prices from any page** |
+| ![Insights: the month in a few sentences, and where the pay goes](docs/insights.png) | ![Add up: three subscriptions picked, with their total in a bar](docs/add-up.png) |
 | **Food shop** | **To-dos** |
 | ![Food shop](docs/meals.png) | ![To-dos board](docs/todos.png) |
 | **First-run welcome** | **Appearance** |

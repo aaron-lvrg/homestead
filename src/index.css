@@ -139,6 +139,8 @@ body {
 :root[data-adding] .toast-region--bottom { bottom: 9.5rem; }
 .add-up { box-shadow: var(--surface-shadow), var(--overlay-shadow); }
 .pickable { position: relative; }
+/* Beats a price's own colour, such as grey or green, which is hard to read on the accent */
+.picked, .picked * { color: var(--accent-foreground); }
 @media (hover: hover) {
   .pickable[aria-pressed="false"]::before { content: "+"; position: absolute; right: 100%; top: 50%; translate: 0 -50%; padding-right: 0.125rem; font-size: 0.875rem; line-height: 1; color: var(--accent-ink); opacity: 0; transition: opacity 120ms; pointer-events: none; }
   .pickable[aria-pressed="false"]:hover::before { opacity: 1; }

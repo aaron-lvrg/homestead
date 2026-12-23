@@ -30,7 +30,7 @@ export function usePick(id, amount, name) {
   return [Boolean(pick), () => (pick ? unpick(id) : set({ on: true, picks: new Map(state.picks).set(id, { name, amount }) })), on];
 }
 
-export const pickLook = (picked, on) => (picked ? "bg-accent text-accent-foreground" : on ? "bg-default hover:bg-[color-mix(in_oklab,var(--accent)_28%,var(--default))]" : "");
+export const pickLook = (picked, on) => (picked ? "picked bg-accent" : on ? "bg-default hover:bg-[color-mix(in_oklab,var(--accent)_28%,var(--default))]" : "");
 
 // A price you can click. Stops the click opening the row it sits in.
 export function Pickable({ id, name, amount, children, className = "" }) {
