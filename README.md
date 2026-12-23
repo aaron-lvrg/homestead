@@ -166,9 +166,12 @@ The key is shown once. Send it as `Authorization: Bearer lb_...` (or `X-API-Key:
 | `GET /api/v1/net-worth` | Net worth now and its history, savings only (`now`, `history`) and with pensions, property, vehicles, loans and mortgages (`full_net_worth`, `full_history`), and each account's latest balance |
 | `GET /api/v1/bills/upcoming?days=30` | Bills due soon and the monthly cost of all bills |
 | `GET /api/v1/pots` | Savings pots with balance, target and progress |
+| `GET /api/v1/food-shop` | This week's meals (picked for the week, not a set day), the shopping list with aisles and what's ticked off, and the last five shops |
+| `GET /api/v1/routine` | For each person: habits done and not done today, their streak, and weekly goals |
+| `GET /api/v1/todos` | Everything not done yet, who it's for, when it's due and whether it's overdue |
 | `/api/v1/tables/{table}` | Every table: `GET` (filter by any column, `from`/`to` dates, `limit`), `POST`, and `GET`/`PATCH`/`DELETE` on `/{id}` |
 
-The figures take `?owner=a`, `b` or `joint` to see one person's money, counting their share of joint costs the way the app does. Months are `YYYY-MM` and run payday to payday.
+The figures (all but the food shop) take `?owner=a`, `b` or `joint` to see one person's money, counting their share of joint costs the way the app does. Months are `YYYY-MM` and run payday to payday.
 
 A bill's `frequency` is `weekly`, `monthly`, `every-2-months`, `quarterly` (every 3 months), `every-6-months` or `yearly`, counted from its `start_date`. Anything else is refused.
 

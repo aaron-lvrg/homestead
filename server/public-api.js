@@ -1,5 +1,5 @@
 // Homestead's public API: a stable, documented API for scripts, dashboards and AI assistants.
-//   /api/v1/...   REST: worked-out figures (summary, months, net-worth, bills/upcoming, pots), and every table at /api/v1/tables/{table}
+//   /api/v1/...   REST: worked-out figures (summary, months, net-worth, bills/upcoming, pots, food-shop, routine, todos), and every table at /api/v1/tables/{table}
 //   /api/mcp      the same figures as MCP tools (Model Context Protocol), for Claude and other AI clients
 // Both need an API key (Settings -> API): "Authorization: Bearer lb_..." or "X-API-Key: lb_...".
 // Read keys can only read; write keys can also create, change and delete. Private lists and pots stay locked.
@@ -175,23 +175,37 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
   }
 
   // This week's meals and the shopping list, put together as the Food shop page does it
-  async function foodShop({ item } = {}) {
+  async function foodWeek() {
     const { db: d, setting } = await load();
     const plan = { ids: [], got: [], extras: [], ...setting("meal-week", {}) };
     const meals = d.meals.filter((m) => !m.always), picked = plan.ids.map((id) => meals.find((m) => m.id === id)).filter(Boolean);
     const got = new Set(plan.got), items = shoppingList([...picked, ...d.meals.filter((m) => m.always), { ingredients: plan.extras.join("\n") }]);
+    const shops = d.spends.filter((s) => s.shop).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+    return { picked, got, items, shops };
+  }
+  async function foodShop({ item } = {}) {
+    const { picked, got, items, shops } = await foodWeek();
     const name = (i) => (i.qty === 1 ? i.name : `${r2(i.qty)} ${i.name}`), left = items.filter((i) => !got.has(i.key));
     const word = String(item ?? "").trim().toLowerCase().replace(/s$/, "");
     // "do we need milk?" gets a straight answer. Anything not on the list gets the whole list: models put "food" or "dinner" here too
     const hits = word ? items.filter((i) => i.key.includes(word)) : [];
     if (hits.length) return { answer: hits.map((i) => (got.has(i.key) ? `${name(i)}: already got, no need to buy` : `${name(i)}: still to buy`)).join(". ") };
-    const shops = d.spends.filter((s) => s.shop).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     return { note: "Meals are picked for the week, not for a set day",
       meals_this_week: Object.fromEntries(["breakfast", "lunch", "dinner"].map((k) => [k, picked.filter((m) => (m.kind || "dinner") === k).map((m) => m.name)])
         .map(([k, xs]) => [`${xs.length} ${k}${xs.length === 1 ? "" : k === "lunch" ? "es" : "s"}`, xs])),
       still_to_buy_count: left.length, still_to_buy: Object.fromEntries(AISLES.map((a) => [a, left.filter((i) => aisleOf(i.name) === a).map(name)]).filter(([, xs]) => xs.length)),
       already_got_no_need_to_buy: items.filter((i) => got.has(i.key)).map(name),
       ...(shops.length && { last_shops: shops.map((s) => ({ date: s.date, where: readShop(s).store || "not noted", cost: Number(s.amount), bought: shopSummary(s) })) }) };
+  }
+  // The same for scripts: the tool above is worded for a model, so its keys and text change from week to week
+  async function foodShopFigures() {
+    const { picked, got, items, shops } = await foodWeek();
+    return {
+      meals: Object.fromEntries(["breakfast", "lunch", "dinner"].map((k) => [k, picked.filter((m) => (m.kind || "dinner") === k).map((m) => m.name)])),
+      still_to_buy: items.filter((i) => !got.has(i.key)).length,
+      shopping_list: items.map((i) => ({ name: i.name, quantity: r2(i.qty), aisle: aisleOf(i.name), got: got.has(i.key) })),
+      last_shops: shops.map((s) => { const { store, topUp } = readShop(s); return { id: s.id, date: s.date, store: store || null, cost: r2(s.amount), top_up: topUp }; }),
+    };
   }
   async function savedMeals() {
     const { db: d } = await load();
@@ -204,7 +218,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     const daily = items.filter((i) => i.per === "day"), weekly = items.filter((i) => i.per === "week"), checkin = setting("checkin-last", "");
     return { today, week_started: weekStart(today), people: (["a", "b"].includes(owner) ? [owner] : ["a", "b"]).map((o) => {
       const set = tickSet(d.routine_ticks, o), done = (i) => set.has(`${i.id}|${today}`), run = streak(daily, set, today);
-      return { who: people[o], done_today: daily.filter(done).map((i) => i.name), not_done_today: daily.filter((i) => !done(i)).map((i) => i.name),
+      return { owner: o, who: people[o], done_today: daily.filter(done).map((i) => i.name), not_done_today: daily.filter((i) => !done(i)).map((i) => i.name),
         streak_days: run.days, streak_includes_today: run.today,
         full_days_in_last_7: Array.from({ length: 7 }, (_, n) => addDays(today, -n)).filter((x) => dayScore(daily, set, x) === 1).length,
         weekly_goals: weekly.map((i) => { const n = weekCount(i, set, today, checkin); return { name: i.name, done_this_week: n, target: i.target, still_to_do: Math.max(0, i.target - n) }; }) };
@@ -237,7 +251,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
   async function todos({ owner } = {}) {
     const { db: d, people } = await load();
     const today = isoDate();
-    const open = visibleFor(owner)(d.todos).filter((t) => t.status !== "done").map((t) => ({ title: t.title, status: t.status, who: people[t.owner] ?? "both", due: t.due ?? null, overdue: !!t.due && t.due < today, notes: t.notes || null }));
+    const open = visibleFor(owner)(d.todos).filter((t) => t.status !== "done").map((t) => ({ id: t.id, title: t.title, status: t.status, owner: t.owner, who: people[t.owner] ?? "both", due: t.due ?? null, overdue: !!t.due && t.due < today, notes: t.notes || null }));
     return { today, open_count: open.length, open };
   }
 
@@ -252,7 +266,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     return limit ? rows.slice(-Number(limit)) : rows; // the newest `limit` rows
   }
 
-  const FIGURES = { summary, months, "net-worth": netWorth, "bills/upcoming": upcomingBills, pots };
+  const FIGURES = { summary, months, "net-worth": netWorth, "bills/upcoming": upcomingBills, pots, "food-shop": foodShopFigures, routine, todos };
 
   // ---- REST ----
   async function rest(req, res, url, key) {
@@ -376,6 +390,9 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
       "/net-worth": { get: { summary: "Net worth now, account balances and history", parameters: [ownerQ], responses: ok("Net worth") } },
       "/bills/upcoming": { get: { summary: "Bills due in the next N days", parameters: [{ name: "days", in: "query", schema: { type: "integer", default: 30 } }, ownerQ], responses: ok("Bills") } },
       "/pots": { get: { summary: "Savings pots with balances and progress", parameters: [ownerQ], responses: ok("Pots") } },
+      "/food-shop": { get: { summary: "This week's meals, the shopping list and the last five food shops", responses: ok("Food shop") } },
+      "/routine": { get: { summary: "Each person's habits today, streak and weekly goals", parameters: [ownerQ], responses: ok("Routine") } },
+      "/todos": { get: { summary: "To-dos that aren't done, and which are overdue", parameters: [ownerQ], responses: ok("To-dos") } },
     };
     for (const t of TABLES) {
       const tag = { tags: ["Tables"] };

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**For developers**
+- Three new API routes: `/api/v1/food-shop` (this week's meals, the shopping list and recent shops), `/api/v1/routine` and `/api/v1/todos`.
+
 ## 1.0.0 - 2026-12-23
 
 The first public release.

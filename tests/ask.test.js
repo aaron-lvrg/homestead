@@ -8,7 +8,12 @@ import { askApi, calculate, cleanArgs, modelAddress, settleOwner, shrink, staysH
 import { hideFigures } from "../src/features/ask/figures.js";
 
 const servers = [];
-const listen = (fn) => new Promise((done) => { const s = http.createServer(fn).listen(0, "127.0.0.1", () => done(`http://127.0.0.1:${s.address().port}`)); servers.push(s); });
+// fetch refuses these ("bad port"), and Windows can hand them out
+const REFUSED = [1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080];
+const listen = (fn) => new Promise((done) => {
+  const s = http.createServer(fn).listen(0, "127.0.0.1", () => { const { port } = s.address(); done(REFUSED.includes(port) ? listen(fn) : `http://127.0.0.1:${port}`); });
+  servers.push(s);
+});
 after(() => servers.forEach((s) => { s.closeAllConnections(); s.close(); }));
 const readJson = async (req) => { let raw = ""; for await (const c of req) raw += c; return JSON.parse(raw || "{}"); };
 const send = (res, code, body) => { res.writeHead(code, { "content-type": "application/json" }); res.end(typeof body === "string" ? body : JSON.stringify(body)); };
