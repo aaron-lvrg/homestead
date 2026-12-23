@@ -155,7 +155,7 @@ export default function Budget() {
                 <div className="flex flex-col">
                 {(rows.length > 0 || g.id === "needs") && (
                   <div className="hidden @3xl:grid grid-cols-[minmax(0,1fr)_8rem_7.5rem_7.5rem_6rem_4rem] gap-2 text-xs text-muted pb-2 border-b border-separator">
-                    <span className="pl-9">Item</span><span className="pl-3">Whose</span><span className="pr-3 text-right">Planned</span><span className="pr-3 text-right">Actual</span><span className="text-right">Difference</span><span className="sr-only">Actions</span>
+                    <span className="pl-9 flex">Item{g.id === "savings" && <span className="hidden @5xl:block w-40 pl-3 ml-auto">Pot</span>}</span><span className="pl-3">Whose</span><span className="pr-3 text-right">Planned</span><span className="pr-3 text-right">Actual</span><span className="text-right">Difference</span><span className="sr-only">Actions</span>
                   </div>
                 )}
                 {groupBills && (groupBills.items.length > 0 || g.id === "needs") && (

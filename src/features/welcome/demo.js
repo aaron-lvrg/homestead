@@ -194,7 +194,7 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
 
   await seedMeals(api, setSetting);
 
-  await setSetting("demo", true); // shows the "this is sample data" banner with its clear button
+  await setSetting("demo", { tickedTo: checkedIn }); // shows the "this is sample data" banner with its clear button
   await setSetting("onboarded", true);
 }
 

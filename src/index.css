@@ -336,6 +336,7 @@ details[open]::details-content { height: auto; opacity: 1; }
 /* A budget line on a computer: reads as plain text. The field under the pointer shows its box, and once you're typing the whole line does */
 .quiet-line input[type="number"] { text-align: right; }
 .quiet-line .unset .select__value { color: var(--muted); }
+.quiet-line .select__value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.quiet-line input[type="number"], .no-spinner) { appearance: textfield; }
 :is(.quiet-line input[type="number"], .no-spinner)::-webkit-inner-spin-button { display: none; }
 .quiet-line:not(:has(input:focus, .select__trigger:is([data-focus-visible="true"], [aria-expanded="true"]))) :is(.input:not(:hover), .select__trigger:not(:hover)):not(:placeholder-shown:not([type="number"])) {

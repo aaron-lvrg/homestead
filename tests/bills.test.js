@@ -94,4 +94,6 @@ test("the check-in lists this week's bills and any still unticked, and drops tic
   const on = (today) => billsToConfirm(db, (rows) => rows, today).filter((i) => i.date >= "2026-12-01").map((i) => `${i.bill.id}${i.payment ? " ticked" : ""}`);
   assert.deepEqual(on("2026-12-23"), ["gym", "water ticked"]);
   assert.deepEqual(on("2026-12-30"), ["gym", "phone"]);
+  db.settings = [{ id: "demo", value: { tickedTo: "2026-12-19" } }];
+  assert.deepEqual(on("2026-12-23"), ["gym"], "sample bills ticked before the last check-in are left out");
 });

@@ -108,7 +108,7 @@ export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
         <CommitInput label="Name" value={line.name} placeholder="What is it?" className="flex-1 min-w-[60%] @5xl:min-w-0"
           onCommit={(name) => update("budget_lines", line.id, { name })} />
         {isSaving && <Pick label={`Pot for ${line.name || "this line"}`} hideLabel className={`w-40 shrink-0 ml-6 -mt-2 @5xl:m-0 ${pot ? "" : "unset"}`} value={line.pot_id || "none"}
-          options={potOptions.map((o) => ({ ...o, id: o.id || "none", label: o.id ? `Into ${o.label}` : "No pot" }))}
+          options={potOptions.map((o) => ({ ...o, id: o.id || "none" }))}
           onChange={(k) => update("budget_lines", line.id, { pot_id: k === "none" ? null : k })} />}
       </div>
       </div>

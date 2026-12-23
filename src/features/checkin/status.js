@@ -13,10 +13,12 @@ export const checkedInThisWeek = (setting, today = isoDate()) => (setting(CHECKI
 export function billsToConfirm(db, visible, today = isoDate()) {
   const since = checkinWeekStart(today);
   const key = periodKeyFor(today);
+  // sample bills are all ticked the moment they load, so go by the date they were ticked up to
+  const sampleTo = db.settings?.find((s) => s.id === "demo")?.value?.tickedTo ?? "";
   return visible(db.bills).filter((b) => b.active)
     .flatMap((b) => [...dueDatesInMonth(b, addMonths(key, -1)), ...dueDatesInMonth(b, key)]
       .filter((d) => d <= today && daysBetween(d, today) <= 35)
       .map((date) => ({ bill: b, date, payment: paymentFor(db, b.id, date) })))
-    .filter((i) => !i.payment || i.payment.created_at.slice(0, 10) >= since)
+    .filter((i) => !i.payment || (i.payment.created_at.slice(0, 10) >= since && i.date >= sampleTo))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
