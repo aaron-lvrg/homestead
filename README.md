@@ -29,8 +29,15 @@ It's a single small Node server and Postgres. There's no bank sync, no telemetry
 
 *Screenshots use made-up demo data (`scripts/seed-demo.mjs`).*
 
+## Why I built this
+
+I've been developing this idea for the last two years. I wanted one place for the two of us to plan the month, see who pays what, and keep the rest of home life next to it: the food shop, the routine, the to-dos. And I wanted it on our own server, not in someone else's cloud.
+
+If something looks wrong or could be better, please open an issue.
+
 ## Contents
 
+- [Why I built this](#why-i-built-this)
 - [What it does](#what-it-does)
 - [Quick start](#quick-start)
 - [Configuration](#configuration): [signing in](#signing-in), [currency and region](#currency-and-region)
@@ -118,8 +125,6 @@ Forgot your password? Homestead doesn't send email, so make a new one on the ser
 ```bash
 docker compose exec app node reset-password.js you@example.com
 ```
-
-**Upgrading an install that had no sign-in**: it keeps working without one, and Today offers to turn it on. Once anyone makes an account, every device has to sign in.
 
 The phone notification helper (`/sw.js`) and the app's static files load without signing in. All data goes through the API, which needs a signed-in session.
 
@@ -288,7 +293,7 @@ How it's built: React 19 + Vite + [HeroUI v3](https://heroui.com) on the front e
 
 ### Releasing
 
-The version is the one in `package.json`. `npm version minor` (or `patch`, `major`) raises it, puts the version and date on the changelog's **Unreleased** section, commits and makes the matching tag; `git push --follow-tags` sends both. It stops if **Unreleased** is empty; run `git checkout package.json package-lock.json` before trying again. GitHub Actions then builds `:1.2.0`, `:1.2` and `:latest` and makes the release that installs look for, with that part of the changelog as its notes. The same changelog is the app's **What's new** page, so write it for the people using Homestead. While the repo is private, other installs can't see its releases, so set `UPDATE_URL` to something public.
+The version is the one in `package.json`. `npm version minor` (or `patch`, `major`) raises it, puts the version and date on the changelog's **Unreleased** section, commits and makes the matching tag; `git push --follow-tags` sends both. It stops if **Unreleased** is empty; run `git checkout package.json package-lock.json` before trying again. GitHub Actions then builds `:1.2.0`, `:1.2` and `:latest` and makes the release that installs look for, with that part of the changelog as its notes. The same changelog is the app's **What's new** page, so write it for the people using Homestead.
 
 ## Contributing
 
