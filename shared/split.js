@@ -1,0 +1,91 @@
+import { monthBills, OUT } from "./budget.js";
+import { addDays } from "./dates.js";
+import { sum } from "./format.js";
+
+// Who moves what into the joint account. mode "equal" = 50/50, "income" = in proportion to income.
+export function jointSplit(total, incomeA, incomeB, mode = "equal") {
+  const share = mode === "income" && incomeA + incomeB > 0 ? incomeA / (incomeA + incomeB) : 0.5;
+  const a = Math.round(total * share * 100) / 100;
+  return { a, b: Math.round((total - a) * 100) / 100 };
+}
+
+// Joint account through a budget month: start from `opening`, money in on each person's payday,
+// bills and costs out on their dates (money in lands before money out on the same day).
+// Returns end-of-day balances, the lowest point, and the moves in date order.
+export function jointCashFlow({ start, end, opening = 0, moves }) {
+  const clamp = (d) => (d < start ? start : d > end ? end : d);
+  const sorted = moves.map((m) => ({ ...m, date: clamp(m.date) }))
+    .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
+  const points = [];
+  let bal = opening, i = 0, low = null;
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    for (; i < sorted.length && sorted[i].date === d; i++) bal = Math.round((bal + sorted[i].amount) * 100) / 100;
+    points.push({ date: d, balance: bal });
+    if (!low || bal < low.balance) low = { date: d, balance: bal }; // lowest end-of-day balance
+  }
+  return { points, low, moves: sorted, closing: bal };
+}
+
+export const DEFAULT_PAID_FROM = "Joint account";
+
+// Places you each pay into from your own lines ("Bills -> Joint account", "Food -> Food pot").
+const fundedPlaces = (db, key) => new Set(db.budget_lines
+  .filter((l) => l.month === key && OUT.includes(l.grp) && l.owner !== "joint" && l.paid_from?.trim())
+  .map((l) => l.paid_from.trim()));
+
+// How much of a row counts in the budget totals:
+//  - joint costs at a place you pay into (joint bills from the Joint account) count 0, because your
+//    contributions into it are already counted, so nothing is counted twice
+//  - viewing one person, other joint rows count at that person's share; in "Everyone" they count in full
+export function shareWeight(db, setting, owner) {
+  const plans = {}, funded = {};
+  return (row, key) => {
+    if (row.owner !== "joint") return 1;
+    const place = row.paid_from?.trim() || DEFAULT_PAID_FROM; // bills have no paid_from: the joint account
+    if ((funded[key] ??= fundedPlaces(db, key)).has(place)) return 0;
+    if (owner !== "a" && owner !== "b") return 1;
+    const plan = (plans[key] ??= jointPlan(db, setting, key));
+    const g = plan.groups.find((x) => x.name === place);
+    return g && g.costs > 0 ? g[owner] / g.costs : 0.5;
+  };
+}
+
+export function jointPlan(db, setting, key) {
+  const lines = db.budget_lines.filter((l) => l.month === key);
+  const places = {};
+  const at = (name) => (places[name] ??= { name, costs: 0, contrib: { a: 0, b: 0 }, items: [] });
+  const cost = (place, name, amount) => {
+    const p = at(place);
+    p.costs += amount;
+    const same = p.items.find((i) => i.name === name);
+    if (same) same.amount += amount; else p.items.push({ name, amount });
+  };
+  for (const l of lines.filter((l) => OUT.includes(l.grp))) {
+    if (l.owner === "joint") cost(l.paid_from?.trim() || DEFAULT_PAID_FROM, l.name || "Untitled", Number(l.planned));
+    else if (l.paid_from?.trim()) at(l.paid_from.trim()).contrib[l.owner] += Number(l.planned);
+  }
+  for (const { bill } of monthBills(db, (rows) => rows.filter((b) => b.owner === "joint"), key).items) {
+    cost(DEFAULT_PAID_FROM, bill.name || "Bill", Number(bill.amount));
+  }
+  const incomeA = sum(lines.filter((l) => l.grp === "income" && l.owner === "a"), "planned");
+  const incomeB = sum(lines.filter((l) => l.grp === "income" && l.owner === "b"), "planned");
+  // split is per place: { "Joint account": "income", ... } (older settings: one string for all)
+  const splitSetting = setting("joint-split", {});
+  const modeFor = (place) => (typeof splitSetting === "string" ? splitSetting : splitSetting[place] || "equal");
+  const stored = setting(`joint-${key}`, {});
+  const moved = typeof stored.a === "boolean" || typeof stored.b === "boolean" ? { [DEFAULT_PAID_FROM]: stored } : stored;
+  const groups = Object.values(places)
+    .filter((p) => p.costs > 0 || p.contrib.a + p.contrib.b > 0)
+    .sort((x, y) => (x.name === DEFAULT_PAID_FROM ? -1 : y.name === DEFAULT_PAID_FROM ? 1 : x.name.localeCompare(y.name)))
+    .map((p) => {
+      // If you each say what you put in, those are the transfers. Otherwise split the costs 50/50 or by income.
+      const funded = p.contrib.a + p.contrib.b > 0;
+      const t = funded ? p.contrib : jointSplit(p.costs, incomeA, incomeB, modeFor(p.name));
+      return { ...p, funded, a: t.a, b: t.b, total: t.a + t.b, mode: modeFor(p.name), moved: moved[p.name] || {},
+        spare: funded && p.costs > 0 ? t.a + t.b - p.costs : null };
+    });
+  return {
+    costs: sum(groups, "total"), splitSetting, incomeA, incomeB, groups, movedAll: moved,
+    allMoved: groups.length > 0 && groups.every((g) => (!g.a || g.moved.a) && (!g.b || g.moved.b)),
+  };
+}

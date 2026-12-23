@@ -1,0 +1,85 @@
+import { pad } from "./dates.js";
+
+// Plain CSV with quotes; the delimiter (comma, semicolon or tab) is guessed from the header line.
+export function parseCsv(text) {
+  const src = text.replace(/^﻿/, "");
+  const head = src.split(/\r?\n/, 1)[0];
+  const delim = [",", ";", "\t"].sort((a, b) => head.split(b).length - head.split(a).length)[0];
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === delim) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.some((x) => x.trim())) rows.push(row);
+      row = [];
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some((x) => x.trim())) rows.push(row);
+  return rows;
+}
+
+// "1,234.56", "1.234,56", "-£12.00", "(12.00)", "12,5" -> number (NaN if it isn't one)
+export function parseAmount(s) {
+  let t = String(s ?? "").trim();
+  const neg = /^\(.*\)$/.test(t) || /^-|-$|^−/.test(t.replace(/[^\d.,()−-]/g, ""));
+  t = t.replace(/[^\d.,]/g, "");
+  if (!t) return NaN;
+  const lastDot = t.lastIndexOf("."), lastComma = t.lastIndexOf(",");
+  if (lastComma > lastDot && t.length - lastComma <= 3) t = t.replace(/\./g, "").replace(",", "."); // decimal comma
+  else t = t.replace(/,/g, "");
+  const n = Number(t);
+  return neg ? -n : n;
+}
+
+// "2026-01-31", "31/01/2026", "01/31/2026", "31.01.26", "31 Jan 2026" -> "2026-01-31" (null if unknown).
+// Day/month order: whichever the numbers prove, otherwise month-first only when `monthFirst` (US-style locales).
+export function parseDate(s, monthFirst = false) {
+  const t = String(s ?? "").trim();
+  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+  if (m) {
+    let [, a, b, y] = m.map(Number);
+    if (y < 100) y += 2000;
+    const [d, mo] = a > 12 ? [a, b] : b > 12 ? [b, a] : monthFirst ? [b, a] : [a, b];
+    return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(mo)}-${pad(d)}` : null;
+  }
+  m = t.match(/^(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -](\d{2,4})/);
+  if (m) {
+    const mo = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[2].toLowerCase()) + 1;
+    const y = Number(m[3]) < 100 ? Number(m[3]) + 2000 : Number(m[3]);
+    return mo ? `${y}-${pad(mo)}-${pad(m[1])}` : null;
+  }
+  return null;
+}
+
+// Bank export -> money going out: [{ date, note, amount }] with amount > 0.
+// Finds the columns by their header names. One signed "Amount" column: whichever sign most rows have is
+// treated as spending (most banks show spends as negative, some card exports as positive).
+// Separate "Paid out"/"Debit" columns are taken as they are. Throws a readable message if it can't tell.
+export function parseBankCsv(text, monthFirst = false) {
+  const [header, ...rows] = parseCsv(text);
+  if (!header || !rows.length) throw new Error("That file has no rows");
+  const h = header.map((x) => x.trim().toLowerCase());
+  const col = (re) => h.findIndex((x) => re.test(x));
+  const date = col(/date|datum|fecha|^data/);
+  const note = [col(/^(description|name|payee|merchant|narrative|details|memo)/), col(/description|payee|merchant|name|reference|details|memo|text|beschreibung|verwendungszweck|libell|concepto|omschrijving|beskrivning/)].find((i) => i >= 0);
+  const out = col(/paid out|money out|debit|withdrawal|spent|outgoing/);
+  const amount = col(/^amount|amount$|^value$|betrag|montant|importe|bedrag|belopp/);
+  if (date < 0 || (out < 0 && amount < 0)) throw new Error("Couldn't find the date and amount columns. The first row should be headings like Date, Description, Amount");
+  const parsed = rows.map((r) => ({ date: parseDate(r[date], monthFirst), note: (r[note] ?? "").trim().replace(/\s+/g, " "),
+    value: out >= 0 ? parseAmount(r[out]) : parseAmount(r[amount]) })).filter((r) => r.date && Number.isFinite(r.value) && r.value !== 0);
+  let sign = 1;
+  if (out < 0) sign = parsed.filter((r) => r.value < 0).length >= parsed.filter((r) => r.value > 0).length ? -1 : 1;
+  else sign = parsed.some((r) => r.value > 0) ? 1 : -1; // a "paid out" column may show -12.00 or 12.00
+  return parsed.filter((r) => r.value * sign > 0).map((r) => ({ date: r.date, note: r.note, amount: Math.round(Math.abs(r.value) * 100) / 100 }));
+}

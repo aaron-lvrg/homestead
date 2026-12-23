@@ -21,6 +21,7 @@ The app is now called **Homestead** (it was Life Budget), with a new logo and a 
 - Interest rates on pots and accounts count towards goal dates and the net worth projection. Loans and mortgages can have a monthly payment, which stops when they're cleared.
 - Bills can repeat every 2 or 6 months too.
 - Tap amounts on bills, joint payments and lists to add them up.
+- Drag a budget line by its grip and the others slide out of the way. Lines can move between Needs and Wants too, by dragging or from the ⋯ menu, with Undo.
 
 **Home**
 - To-dos: a shared board (To do, Doing, Done), also shown on Today.
@@ -37,6 +38,7 @@ The app is now called **Homestead** (it was Life Budget), with a new logo and a 
 - New: one morning message with to-dos that are due and bills due tomorrow. Both start off, so turn on the ones you want.
 - New: a reminder if backups stop working. This one starts on.
 - ntfy only gets joint to-dos and bills, without amounts.
+- If a phone can't be reached, the reminder is tried again every few minutes that day.
 
 **Look and feel**
 - One design in eight base colours, light or dark, with high contrast and compact options. It replaces the old styles, fonts and accent colours.

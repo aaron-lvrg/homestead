@@ -2,7 +2,7 @@
 //   node scripts/release-notes.mjs 1.2.0           prints what changed in 1.2.0, or fails if the changelog doesn't say
 //   node scripts/release-notes.mjs --stamp         "Unreleased" becomes "<version> - today". `npm version` runs this and says which version
 import { readFileSync, writeFileSync } from "node:fs";
-import { parseChangelog, stampRelease } from "../src/changelog.js";
+import { parseChangelog, stampRelease } from "../shared/changelog.js";
 
 const file = new URL("../CHANGELOG.md", import.meta.url), md = readFileSync(file, "utf8");
 const stamp = process.argv[2] === "--stamp", version = stamp ? process.env.npm_package_version : process.argv[2];

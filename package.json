@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "node server.js",
+    "start": "node server/index.js",
     "test": "node --test",
     "version": "node scripts/release-notes.mjs --stamp && git add CHANGELOG.md"
   },

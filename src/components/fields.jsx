@@ -1,0 +1,86 @@
+import { useEffect, useId, useState } from "react";
+import { Input, Label, ListBox, Select } from "@heroui/react";
+import { PALETTE } from "../../shared/colors.js";
+
+// Text/number input that saves on blur or Enter, not on every keystroke.
+export function CommitInput({ value, onCommit, type = "text", label, className = "", placeholder, prefix }) {
+  const [v, setV] = useState(value ?? "");
+  useEffect(() => setV(value ?? ""), [value]);
+  const commit = () => {
+    const out = type === "number" ? (v === "" ? null : Number(v)) : v;
+    if (out !== (value ?? (type === "number" ? null : ""))) onCommit(out);
+  };
+  return (
+    <div className={`relative ${className}`}>
+      {prefix && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm pointer-events-none">{prefix}</span>}
+      <Input aria-label={label} type={type} step={type === "number" ? "0.01" : undefined} inputMode={type === "number" ? "decimal" : undefined}
+        value={v} placeholder={placeholder} className={`w-full ${prefix ? "pl-7" : ""} ${type === "number" ? "tabular-nums" : ""}`}
+        onChange={(e) => setV(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+    </div>
+  );
+}
+
+export function Pick({ label, value, onChange, options, hideLabel, className = "", placeholder = "Choose…" }) {
+  return (
+    <Select className={className} aria-label={label} value={value ?? null} placeholder={placeholder}
+      onChange={(k) => onChange(k)}>
+      {!hideLabel && <Label>{label}</Label>}
+      <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {options.map((o) => (
+            <ListBox.Item key={o.id} id={o.id} textValue={o.label}>{o.label}<ListBox.ItemIndicator /></ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
+  );
+}
+
+// A field inside FormModal: plain named input so FormData picks it up.
+export function Field({ label, name, type = "text", defaultValue, required, hint, placeholder, min, step }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+      <Input id={id} name={name} type={type} defaultValue={defaultValue ?? ""} required={required} placeholder={placeholder}
+        min={min} step={step ?? (type === "number" ? "0.01" : undefined)} inputMode={type === "number" ? "decimal" : undefined} />
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </div>
+  );
+}
+
+export function SelectField({ label, name, options, defaultValue, onChange, hint }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+      <select id={id} name={name} defaultValue={defaultValue} onChange={onChange && ((e) => onChange(e.target.value))} className="picker">
+        {options.map((o) => <option key={o.id} value={o.id} disabled={o.disabled}>{o.label}</option>)}
+      </select>
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </div>
+  );
+}
+
+// Swatch picker that posts its value with the surrounding form.
+export function ColorField({ label, name, defaultValue, onChange, colors = PALETTE }) {
+  const [value, setValue] = useState(defaultValue || colors[0].id);
+  const pick = (id) => { setValue(id); onChange?.(id); };
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-medium mb-2">{label}</legend>
+      {name && <input type="hidden" name={name} value={value} />}
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
+        {colors.map((c) => (
+          <button key={c.id} type="button" role="radio" aria-checked={value === c.id} aria-label={c.label} title={c.label}
+            onClick={() => pick(c.id)}
+            className={`size-8 swatch transition-[box-shadow] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+              value === c.id ? "shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--foreground)]" : ""}`}
+            style={{ background: c.hex }} />
+        ))}
+      </div>
+    </fieldset>
+  );
+}

@@ -4,6 +4,6 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  build: { chunkSizeWarningLimit: 1500 }, // ponytail: one bundle is fine on a LAN
+  build: { chunkSizeWarningLimit: 1500 }, // one bundle is fine on a LAN
   server: { proxy: { "/api": "http://localhost:3000" } },
 });

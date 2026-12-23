@@ -141,7 +141,7 @@ body {
 select.picker { appearance: none; padding-right: 2.25rem; background-repeat: no-repeat; background-position: right 0.75rem center; text-overflow: ellipsis;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%238a8f98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); }
 .picker option { background: var(--overlay); color: var(--foreground); }
-/* On/off switch (Toggle in ui.jsx): a checkbox underneath */
+/* On/off switch (components/SettingRow.jsx): a checkbox underneath */
 .toggle { appearance: none; position: relative; flex-shrink: 0; width: 2.5rem; height: 1.5rem; border-radius: var(--pill); background: color-mix(in oklab, var(--foreground) 22%, transparent); cursor: pointer; transition: background-color 200ms; }
 .toggle::before { content: ""; position: absolute; top: 3px; left: 3px; width: calc(1.5rem - 6px); height: calc(1.5rem - 6px); border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: translate 220ms var(--glide); }
 .toggle:checked { background: var(--accent); }
@@ -160,7 +160,7 @@ b, strong { font-weight: 500; }
 .dark { --segment: color-mix(in oklab, var(--foreground) 14%, var(--default)); }
 .tabs__list-container { border-radius: 10px; }
 .tabs__indicator { border-radius: 7px; }
-/* The one switcher (FilterTabs in ui.jsx), same shape as the page tabs. Always one row: it swipes sideways when it runs out of room */
+/* The one switcher (components/FilterTabs.jsx), same shape as the page tabs. Always one row: it swipes sideways when it runs out of room */
 .segments { position: relative; isolation: isolate; display: flex; gap: 2px; width: fit-content; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 4px; background: var(--default); border-radius: 10px; }
 .segments::-webkit-scrollbar { display: none; }
 .segments > button { flex-shrink: 0; height: 2rem; padding-inline: 0.875rem; border-radius: 7px; font-size: 0.875rem; white-space: nowrap; color: var(--muted); transition: color 200ms, scale 200ms var(--glide); }
@@ -303,7 +303,7 @@ details[open]::details-content { height: auto; opacity: 1; }
 :root[data-hide="on"] input:is([type="number"], [inputmode="decimal"]):not(:focus) { filter: blur(6px); }
 
 /* Compact density: Tailwind's spacing and text sizes are in rem, so a smaller root size tightens the whole app at once.
-   ponytail: sizes written in px (a few headings and labels) don't shrink; fine for now. Form fields keep 16px on phones. */
+   Sizes written in px (a few headings and labels) don't shrink; fine for now. Form fields keep 16px on phones. */
 :root[data-density="compact"] { font-size: 14px; }
 
 /* Phones: a page's buttons stay on one row, sharing it when they fit and swiping when they don't. The main one comes first */
@@ -317,3 +317,8 @@ details[open]::details-content { height: auto; opacity: 1; }
 
 /* Phones: tighter gaps between the page's cards and sections, so more fits on screen */
 @media (max-width: 639px) { main .gap-6 { gap: 0.75rem; } main .gap-8 { gap: 1rem; } }
+
+/* A budget line picked up by its grip (features/budget/useLineDrag.js) */
+.line-lifted { position: fixed; z-index: 60; pointer-events: none; will-change: transform; border-radius: 1rem; background: var(--surface); box-shadow: var(--overlay-shadow), 0 0 0 1px var(--border); }
+.line-target { --tint: color-mix(in oklab, var(--accent) 8%, var(--background)); background: var(--tint); box-shadow: 0 0 0 10px var(--tint), 0 0 0 11px var(--accent); }
+.dragging-line, .dragging-line * { cursor: grabbing !important; user-select: none; }

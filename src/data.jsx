@@ -3,9 +3,12 @@
 // which is how changes made by the other person show up.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "@heroui/react";
-import { colorHex, monthKey, setCheckinDay, setPayday, setRegion } from "./calc.js";
-import { planPots } from "./money.js";
-import { SIGNED_OUT } from "./Login.jsx";
+import { planPots } from "../shared/budget.js";
+import { colorHex } from "../shared/colors.js";
+import { setCheckinDay } from "../shared/dates.js";
+import { setRegion } from "../shared/format.js";
+import { monthKey, setPayday } from "../shared/paydays.js";
+import { SIGNED_OUT } from "./features/signin/Login.jsx";
 
 const TABLES = ["settings", "budget_months", "budget_lines", "bills", "pots", "pot_entries",
   "accounts", "account_balances", "lists", "list_items", "goals", "spends", "bill_payments", "contributions", "meals", "routine_items", "routine_ticks", "todos"];
@@ -13,7 +16,6 @@ const TABLES = ["settings", "budget_months", "budget_lines", "bills", "pots", "p
 const Ctx = createContext(null);
 export const useData = () => useContext(Ctx);
 
-// Private lists/pots: tokens from unlocking with a PIN, kept for this tab only (gone when it's closed).
 // Unlocks are kept in memory only: a refresh, closing the tab or leaving the page locks everything again.
 let TOKENS = {};
 const readTokens = () => TOKENS;
@@ -135,7 +137,7 @@ export function DataProvider({ children }) {
         setDb((d) => ({ ...d, settings: [...d.settings, saved] }));
       }
     }),
-  }), [db, load]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [db, load]);
 
   const setting = (id, fallback) => db?.settings.find((s) => s.id === id)?.value ?? fallback;
   const people = setting("people", { a: "Person 1", b: "Person 2" });
@@ -148,7 +150,6 @@ export function DataProvider({ children }) {
   // Owner filter: "all" shows everything; a person sees their own rows plus joint ones.
   const visible = (rows) => (owner === "all" ? rows : rows.filter((r) => r.owner === owner || (owner !== "joint" && r.owner === "joint")));
 
-  // Unlock a person's private lists and pots in this tab. Throws with the server's message on a wrong PIN.
   // Private lists/pots: unlock one with its password (throws with the server's message if wrong), lock them all again.
   const keepToken = (key, token) => { writeTokens({ ...readTokens(), [key]: token }); setUnlocked((u) => ({ ...u, [key]: true })); };
   const unlock = async (table, id, password) => {
@@ -160,7 +161,7 @@ export function DataProvider({ children }) {
   const lockItem = async (key) => { const t = { ...readTokens() }; delete t[key]; writeTokens(t); setUnlocked((u) => ({ ...u, [key]: false })); await load(); };
 
   // what the pages see: pots carry their monthly top-up from this period's budget (see planPots)
-  const view = useMemo(() => db && { ...db, pots: planPots(db, monthKey()) }, [db]); // eslint-disable-line react-hooks/exhaustive-deps
+  const view = useMemo(() => db && { ...db, pots: planPots(db, monthKey()) }, [db]);
   return (
     <Ctx.Provider value={{ db: view, error, clearError: () => setError(null), reload: load, ...api,
       setting, people, ownerName, ownerColor, owner, setOwner, visible, unlocked, unlock, lockAll, lockItem }}>

@@ -1,0 +1,81 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronRight, Pencil } from "@gravity-ui/icons";
+import { paidAmount } from "../../../shared/budget.js";
+import { dateLabel, shortDay } from "../../../shared/dates.js";
+import { money } from "../../../shared/format.js";
+import { OwnerChip } from "../../components/people.jsx";
+import { Reveal } from "../../components/Reveal.jsx";
+import { Tick } from "../../components/Tick.jsx";
+import { useData } from "../../data.jsx";
+import { LineActions } from "./BudgetLine.jsx";
+import { LEAD, PhoneRow } from "./PhoneRow.jsx";
+
+export function BillsLine({ bills, monthKey: key, title = "Bills & subscriptions", onEditBill }) {
+  const [open, setOpen] = useState(false);
+  const { ownerName } = useData();
+  const diff = (planned, actual) => (Math.abs(planned - actual) < 0.005 ? <span className="text-muted">—</span>
+    : <span className={actual > planned ? "text-danger" : "text-success"}>{actual < planned ? "+" : "−"}{money(Math.abs(planned - actual))}</span>);
+  const row = "grid grid-cols-[1fr_auto] COLS gap-2 items-center".replace("COLS", "sm:grid-cols-[minmax(0,1fr)_8rem_7.5rem_7.5rem_6rem_4rem]");
+  return (
+    <>
+    <PhoneRow lead={<span className={LEAD} aria-hidden>{bills.items.length > 0 && <ChevronRight className={`size-4 transition-transform ${open ? "rotate-90" : ""}`} />}</span>}
+      name={title} sub={`${bills.items.length} due${bills.confirmed > 0 ? `, ${bills.confirmed} confirmed` : ""}`} amount={money(bills.total)}
+      onClick={() => setOpen(!open)} aria-expanded={open} disabled={!bills.items.length} />
+    <Reveal open={open} className="sm:hidden">{bills.items.map(({ bill, date, payment }) => {
+      const actual = paidAmount(bill, payment), missed = payment?.status === "missed";
+      return (
+        <PhoneRow key={bill.id + date} className="pl-7" lead={<span className={LEAD}><Tick done={payment?.status === "paid"} className="size-4" /></span>}
+          name={bill.name} sub={<>{shortDay(date)}<span aria-hidden>·</span><OwnerChip owner={bill.owner} /></>}
+          amount={money(payment && !missed ? actual : bill.amount)} tone={missed ? "text-muted line-through" : ""}
+          note={missed ? "Didn't come out" : payment && Math.abs(actual - bill.amount) > 0.005 ? `of ${money(bill.amount)}` : null}
+          onClick={() => onEditBill?.(bill)} aria-label={`Edit ${bill.name}`} />
+      );
+    })}</Reveal>
+    <div className="hidden sm:block py-2 border-b border-separator">
+      <div className={row}>
+        <div className="min-w-0 px-3">
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} disabled={!bills.items.length}
+            className="flex items-center gap-1.5 text-sm text-left rounded hover:text-foreground disabled:cursor-default focus-visible:outline-2 focus-visible:outline-focus">
+            {bills.items.length > 0 && <ChevronRight className={`size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />}
+            {title}
+            <span className="text-xs text-muted">· {bills.items.length} due{bills.confirmed > 0 && `, ${bills.confirmed} confirmed`}</span>
+          </button>
+        </div>
+        <span className="hidden sm:block text-xs text-muted px-3">From Bills</span>
+        <span className="text-sm tabular-nums px-3">{money(bills.total)}</span>
+        <span className="hidden sm:block text-sm tabular-nums text-muted px-3">{money(bills.actual)}</span>
+        <span className="hidden sm:block text-right text-sm tabular-nums">{diff(bills.total, bills.actual)}</span>
+        <span className="hidden sm:flex justify-end">
+          <Link to="/bills" className="text-xs text-muted hover:text-foreground underline underline-offset-2 px-2">Manage</Link>
+        </span>
+      </div>
+      <Reveal open={open}>
+        <ul className="mt-1 ml-3 border-l border-separator">
+          {bills.items.map(({ bill, date, payment }) => {
+            const actual = paidAmount(bill, payment);
+            return (
+              <li key={bill.id + date} className={`${row} py-1.5 text-sm`}>
+                <span className="min-w-0 flex items-center gap-2 pl-3">
+                  <Tick done={payment?.status === "paid"} className="size-3.5" />
+                  <span className="truncate">{bill.name}</span>
+                  <span className="text-muted tabular-nums text-xs shrink-0">{dateLabel(date)}</span>
+                </span>
+                <span className="hidden sm:block text-xs text-muted px-3">{ownerName(bill.owner)}</span>
+                <span className="tabular-nums px-3">{money(bill.amount)}</span>
+                <span className="hidden sm:block tabular-nums text-muted px-3">
+                  {payment?.status === "missed" ? "Didn't come out" : payment ? money(actual) : "—"}
+                </span>
+                <span className="hidden sm:block text-right tabular-nums">{payment ? diff(Number(bill.amount), actual) : <span className="text-muted">—</span>}</span>
+                <span className="flex justify-end">
+                  {onEditBill && <LineActions name={bill.name} items={[{ id: "edit", label: "Edit bill", icon: Pencil, run: () => onEditBill(bill) }]} />}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </Reveal>
+    </div>
+    </>
+  );
+}

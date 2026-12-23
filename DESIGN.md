@@ -38,7 +38,7 @@ We also borrowed the page layout from their live demo (demo.mercury.com). The co
 
 ## Colour and surfaces
 
-- One look, tinted by a base colour (navy unless you change it). Each base is a hue, a tint strength and an accent in `index.css`. To add one, add it there and to `BASES` in `Settings.jsx`.
+- One look, tinted by a base colour (navy unless you change it). Each base is a hue, a tint strength and an accent in `index.css`. To add one, add it there and to `BASES` in `features/settings/Appearance.jsx`.
 - Use the theme's colours (`bg-surface`, `bg-default`, `text-muted`), never a fixed grey, so every base colour and both themes work.
 - Text needs at least 4.5:1 contrast on the page and on its button, in light and dark.
 - Cards stand out by tone, with no border. To-do cards keep a thin one, so they look like something you can pick up.

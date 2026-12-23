@@ -1,10 +1,9 @@
-import { createRoot } from "react-dom/client";
-// The fonts are bundled with the app (no requests to Google)
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/space-grotesk/wght.css";
 import "./index.css";
+import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
-import { applyLook } from "./ui.jsx";
+import { applyLook } from "./hooks/useLook.js";
 
 applyLook();
 window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", () => applyLook());

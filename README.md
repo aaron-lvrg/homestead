@@ -267,13 +267,13 @@ docker compose start app backup
 npm install
 docker run -d --name lb-dev-db -e POSTGRES_USER=budget -e POSTGRES_PASSWORD=budget -e POSTGRES_DB=budget -p 5432:5432 postgres:17-alpine
 npm run build && DATABASE_URL=postgres://budget:budget@localhost:5432/budget AUTH_DISABLED=true npm start
-npm test                                          # money/date maths in src/calc.js
+npm test                                          # money/date maths, reminders, sign-in checks and more
 node scripts/seed-demo.mjs http://localhost:3000  # demo data, only on a test install
 ```
 
 `npm run dev` runs Vite on its own port and proxies `/api` (see `vite.config.js`).
 
-How it's built: React 19 + Vite + [HeroUI v3](https://heroui.com) on the front end. `server.js` is a plain `node:http` server with one generic REST endpoint per table (`/api/:table`, the app's own, unversioned; scripts should use `/api/v1` in `api-v1.js`), and the schema is a list of idempotent `CREATE`/`ALTER` statements that run at startup, so upgrades need no migration step. All money and date logic is in `src/calc.js` and `src/money.js`, shared by the pages and the API.
+How it's built: React 19 + Vite + [HeroUI v3](https://heroui.com) on the front end. `server/` is a plain `node:http` server with one generic REST endpoint per table (`/api/:table`, the app's own, unversioned; scripts should use `/api/v1` in `server/public-api.js`), and the schema is a list of idempotent `CREATE`/`ALTER` statements that run at startup, so upgrades need no migration step. All money and date logic is in `shared/`, used by both the pages and the API. In `src/`, each part of the app has its own folder in `features/`, built from the pieces in `components/` and `hooks/`.
 
 ## Not done (yet)
 
