@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { backupConfig, backupDue, encrypt, signedPut } from "../server/backup.js";
-import { readRelease } from "../server/update.js";
+import { readRelease, updateChecker } from "../server/update.js";
 import { backupProblem, newerVersion } from "../shared/status.js";
 
 const R2 = { BACKUP_S3_ENDPOINT: "https://acc.r2.cloudflarestorage.com", BACKUP_S3_BUCKET: "home", BACKUP_S3_KEY: "k", BACKUP_S3_SECRET: "s" };
@@ -64,4 +64,29 @@ test("newer versions", () => {
   assert.deepEqual(readRelease({ tag_name: "v1.2.0", html_url: "https://github.com/x", url: "https://api.github.com/y" }), { version: "1.2.0", url: "https://github.com/x" });
   assert.deepEqual(readRelease({ version: "1.2.0", url: "javascript:alert(1)" }), { version: "1.2.0", url: null });
   assert.equal(readRelease({ message: "Not Found" }), null);
+});
+
+test("checking for a newer version", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+  let asked = 0, reply = () => ({ ok: false, status: 404 });
+  const get = async () => { asked++; return reply(); };
+  const update = updateChecker("1.0.0", {}, get);
+  const [a, b] = await Promise.all([update.check(), update.check()]); // both wait for the one from the start
+  assert.equal(asked, 1);
+  assert.deepEqual([a.error, a.checked, b.available], ["There's no public release to compare with yet", null, false]);
+
+  reply = () => ({ ok: true, json: async () => ({ tag_name: "v1.1.0", html_url: "https://github.com/x" }) });
+  assert.match((await update.check()).error, /no public release/); // too soon to ask again
+  t.mock.timers.tick(10_000);
+  const c = await update.check();
+  assert.deepEqual([asked, c.available, c.latest.version, c.error], [2, true, "1.1.0", null]);
+
+  reply = () => { throw new Error("offline"); };
+  t.mock.timers.tick(24 * 3600e3); // the daily one
+  const d = await update.check();
+  assert.deepEqual([asked, d.available, d.error], [3, true, "Couldn't reach the internet from this server"]); // still knows about 1.1.0
+
+  const off = updateChecker("1.0.0", { UPDATE_CHECK: "false" }, get);
+  assert.equal((await off.check()).enabled, false);
+  assert.equal(asked, 3);
 });

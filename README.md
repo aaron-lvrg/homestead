@@ -141,7 +141,7 @@ docker compose up -d
 
 The database updates itself when the new version starts; there's no migration step. Take a backup first if you like (Settings → Data → Back up now).
 
-Today says when a newer version is out, and **Settings → Data** shows which one you have.
+Today says when a newer version is out, and **Settings → Data** shows which one you have, with a button to check now.
 
 ## Health check
 

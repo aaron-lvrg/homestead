@@ -24,6 +24,7 @@ async function system(req, res, id) {
     await putSetting("backup-request", new Date().toISOString());
     return send(res, 202, { ok: true });
   }
+  if (id === "update" && req.method === "POST") return send(res, 200, await update.check());
   if (id === "backup" && req.method === "DELETE") { // stopped using it: forget it, so nothing warns about it
     await db.query("DELETE FROM settings WHERE id IN ('backup-status', 'backup-request')");
     return send(res, 204, "");

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Updates**
+- **Check now** in **Settings → Data** looks for a newer version straight away, instead of waiting for the daily check.
+- When a check fails, Settings says why: no public release yet, no internet, or too many requests to GitHub. When it works, it says when it last looked.
+
 ## 1.1.1 - 2026-12-24
 
 **Look and feel**

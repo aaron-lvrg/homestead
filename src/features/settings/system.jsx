@@ -29,7 +29,7 @@ export function useSystem() {
 }
 
 // good, check or unknown: is this the newest version?
-export const versionStatus = ({ update }) => (update.available ? "check" : update.enabled && update.checked ? "good" : "unknown");
+export const versionStatus = ({ update }) => (update.available ? "check" : update.enabled && update.checked && !update.error ? "good" : "unknown");
 
 const when = (iso) => { const d = new Date(iso); return `${dateLabel(isoDate(d))}, ${d.toTimeString().slice(0, 5)}`; };
 const size = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -124,13 +124,27 @@ export function BackupStatus({ system, refresh }) {
 const SOURCE = "https://github.com/aaron-lvrg/homestead";
 
 export function VersionStatus({ system, children }) {
+  const [busy, setBusy] = useState(false);
   if (!system) return null;
+  const check = async () => {
+    setBusy(true);
+    const u = await fetch("/api/system/update", { method: "POST" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    setBusy(false);
+    if (!u) return toast.danger("Couldn't check for a newer version");
+    window.dispatchEvent(new Event("system-changed"));
+    if (u.error) toast.warning("Couldn't check for a newer version", { description: u.error });
+    else toast.success(u.available ? `Homestead ${u.latest.version} is out` : "You have the newest version");
+  };
   const { version, update } = system, { latest } = update;
   const link = "button button--secondary button--sm";
   return (
     <div className="flex flex-col">
-      <SettingRow status={versionStatus(system)} label={`Homestead ${version}`} hint={update.available ? "The version you have" : !update.enabled ? "The update check is off" : update.checked ? "Up to date" : "Couldn't check for a newer version"}
-        action={!update.available && <Link to="/whats-new" className={link}>What's new</Link>} />
+      <SettingRow status={versionStatus(system)} label={`Homestead ${version}`} hint={!update.enabled ? "The update check is off" : update.error ? `Couldn't check for a newer version. ${update.error}`
+        : !update.checked ? "Checking for a newer version…" : `${update.available ? "The version you have" : "Up to date"}. Checked ${when(update.checked)}`}
+        action={<>
+          {!update.available && <Link to="/whats-new" className="button button--ghost button--sm max-sm:hidden!">What's new</Link>} {/* phones: the version in the menu goes there */}
+          {update.enabled && <Button size="sm" variant="secondary" isPending={busy} onPress={check}>{busy ? "Checking…" : "Check now"}</Button>}
+        </>} />
       {update.available && (
         <SettingRow label={`${latest.version} is out`} hint="Your data stays, and the database updates itself. On Coolify or similar, press Redeploy instead"
           action={latest.url && <a href={latest.url} target="_blank" rel="noreferrer" className={link}>What's new</a>}>

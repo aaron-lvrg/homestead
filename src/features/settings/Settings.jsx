@@ -156,7 +156,7 @@ export default function Settings() {
             <SettingRow label="Restore a copy" hint="Replaces everything here with a file you downloaded" action={<Restore />} />
           </div>
         </Group>
-        <Group title="Version" description="Homestead looks for a newer version once a day">
+        <Group title="Version" description="Homestead looks for a newer version once a day, or when you press Check now">
           <VersionStatus system={system}>
             <Copyable label="On your server, where Homestead's docker-compose.yml is" text="docker compose pull && docker compose up -d" />
           </VersionStatus>
