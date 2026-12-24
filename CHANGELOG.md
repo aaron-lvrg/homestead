@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Look and feel**
+- The desktop sidebar has the same arrow as the phone menu, beside Food shop, Monthly budget and Net worth. Press it to see the pages underneath without leaving the page you're on.
+
 ## 1.1.0 - 2026-12-24
 
 **Money**

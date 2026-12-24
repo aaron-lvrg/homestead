@@ -10,7 +10,7 @@ We also borrowed the page layout from their live demo (demo.mercury.com). The qu
 - Blocks side by side are always 24px apart (`gap-6`), on every page, so columns line up from one row to the next. Only things inside a block sit closer: form fields, table cells, buttons.
 - In a `stat-row`, the first `Stat` is the page's one big number and the rest are small beside it. Put the number people came for first.
 - Lists of transactions read like a bank statement: date, icon and name, amount, then the quieter details. On phones the details fold under the name.
-- Phones use the same menu as the desktop sidebar, sliding in from the button at the top left. Sub-pages are closed there, with an arrow to open them, unless you're on one. There is no bottom bar. The "Showing" switcher (whose money, to-dos and routine you see) is in there too, and only appears in the top bar when one person is picked.
+- Phones use the same menu as the desktop sidebar, sliding in from the button at the top left. Sub-pages are closed there, with an arrow to open them, unless you're on one. The desktop sidebar has the same arrow, and also opens them when you go to the page above. Folded down to icons, it has no arrows. There is no bottom bar. The "Showing" switcher (whose money, to-dos and routine you see) is in there too, and only appears in the top bar when one person is picked.
 - On phones a page's buttons stay on one row and swipe if they need to, with the main one first.
 - On a computer the budget's four groups each get a thin outlined box with no fill, like Mercury's Money in and Money out, with one line under the column headings. A filled card is still for one thing you can open.
 - A checked bill stays where it is, greyed, until the next check-in.

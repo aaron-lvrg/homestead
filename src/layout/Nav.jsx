@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ChevronDown, LayoutSideContentLeft, Moon, Sun } from "@gravity-ui/icons";
 import { Button } from "@heroui/react";
@@ -15,7 +15,8 @@ export function Nav({ collapsed = false, onToggle, expanded = false }) {
   const { dark } = useLook();
   const { system } = useSystem();
   const { pathname } = useLocation();
-  const [opened, setOpened] = useState({}); // phones: sub-pages opened or closed with the arrow, until the menu shuts
+  const [opened, setOpened] = useState({}); // sub-pages opened or closed with the arrow, until you go to another page
+  useEffect(() => setOpened({}), [pathname]);
   const navItem = ({ to, label, icon: Icon, child }) => (
     <NavLink key={to} to={to} end={to === "/" || NAV.some((n) => n.to.startsWith(`${to}/`))} title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
@@ -69,13 +70,13 @@ export function Nav({ collapsed = false, onToggle, expanded = false }) {
             {NAV.filter((n) => n.group === g && !n.child && !n.unlisted).map((n) => {
               const kids = NAV.filter((c) => c.parent === n.to);
               const inside = kids.some((c) => c.to === pathname);
-              const open = kids.length > 0 && (expanded ? opened[n.to] ?? inside : inside || pathname === n.to);
+              const open = kids.length > 0 && (collapsed ? inside || pathname === n.to : opened[n.to] ?? (inside || (!expanded && pathname === n.to)));
               return (
                 <div key={n.to} className="flex flex-col gap-0.5">
-                  {expanded && kids.length > 0 ? (
+                  {!collapsed && kids.length > 0 ? (
                     <div className="flex items-center gap-1 [&>a]:flex-1 [&>a]:min-w-0">
                       {navItem(n)}
-                      <Button isIconOnly variant="ghost" className="shrink-0 size-11 text-muted" aria-expanded={open} aria-label={`Pages under ${n.label}`}
+                      <Button isIconOnly variant="ghost" className={`shrink-0 text-muted ${expanded ? "size-11" : "size-9! pointer-coarse:size-11!"}`} aria-expanded={open} aria-label={`Pages under ${n.label}`}
                         onPress={() => setOpened({ ...opened, [n.to]: !open })}>
                         <ChevronDown className={`size-4 transition-transform duration-250 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
                       </Button>
