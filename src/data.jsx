@@ -7,6 +7,7 @@ import { planPots } from "../shared/budget.js";
 import { colorHex } from "../shared/colors.js";
 import { setCheckinDay } from "../shared/dates.js";
 import { setRegion } from "../shared/format.js";
+import { byOrder } from "../shared/order.js";
 import { monthKey, setPayday } from "../shared/paydays.js";
 import { SIGNED_OUT } from "./features/signin/Login.jsx";
 
@@ -160,8 +161,8 @@ export function DataProvider({ children }) {
   async function lockAll() { const had = Object.keys(readTokens()).length; writeTokens({}); setUnlocked({}); if (had) await load(); }
   const lockItem = async (key) => { const t = { ...readTokens() }; delete t[key]; writeTokens(t); setUnlocked((u) => ({ ...u, [key]: false })); await load(); };
 
-  // what the pages see: pots carry their monthly top-up from this period's budget (see planPots)
-  const view = useMemo(() => db && { ...db, pots: planPots(db, monthKey()) }, [db]);
+  // what the pages see: pots carry their monthly top-up from this period's budget (see planPots), and accounts are in your order
+  const view = useMemo(() => db && { ...db, pots: planPots(db, monthKey()), accounts: [...db.accounts].sort(byOrder) }, [db]);
   return (
     <Ctx.Provider value={{ db: view, error, clearError: () => setError(null), reload: load, ...api,
       setting, people, ownerName, ownerColor, owner, setOwner, visible, unlocked, unlock, lockAll, lockItem }}>

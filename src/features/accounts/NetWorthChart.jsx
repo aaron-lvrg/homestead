@@ -158,7 +158,7 @@ export function NetWorthBreakdown({ view }) {
   const pots = visible(db.pots);
   const bal = (a) => latestBalance(db.account_balances, a.id)?.balance ?? 0;
   const counted = accounts.filter((a) => inNetWorthView(a, view));
-  const own = counted.filter((a) => !isDebt(a.type) && !isThing(a.type)), things = counted.filter((a) => isThing(a.type)), debts = counted.filter((a) => isDebt(a.type));
+  const pensions = counted.filter((a) => a.type === "pension"), own = counted.filter((a) => !isDebt(a.type) && !isThing(a.type) && a.type !== "pension"), things = counted.filter((a) => isThing(a.type)), debts = counted.filter((a) => isDebt(a.type));
   const potsOwn = pots.filter((p) => !p.held_in && !p.locked), potsIn = pots.filter((p) => p.held_in && !p.locked);
   const leftOut = accounts.filter((a) => !inNetWorthView(a, view));
   const row = (label, value, key, muted) => (
@@ -187,6 +187,7 @@ export function NetWorthBreakdown({ view }) {
                 <Modal.Body className="flex flex-col gap-6 overflow-y-auto">
                   {group("Accounts", own, bal)}
                   {group("Pots on their own in a bank app", potsOwn, (p) => potBalance(db.pot_entries, p.id))}
+                  {group("Pensions", pensions, bal)}
                   {group("Property and vehicles", things, bal)}
                   {group("Debts", debts, bal, -1)}
                   {total("Net worth", money(netWorthNow(db, accounts, pots, view)))}

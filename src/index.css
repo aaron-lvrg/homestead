@@ -220,6 +220,11 @@ aside .menu-label { animation: menu-label 250ms ease-out; }
 /* Sticky top bars: the page background, a little see-through for the blur */
 .top-wash { background: color-mix(in oklab, var(--background) 86%, transparent); }
 
+/* Top of the screen on phones, below the clock. iPhones blur the first 40px or so under it in an installed app, bars included,
+   so there everything starts lower. Only iOS knows -webkit-touch-callout. */
+:root { --top: env(safe-area-inset-top); }
+@media (display-mode: standalone) { @supports (-webkit-touch-callout: none) { :root { --top: calc(env(safe-area-inset-top) + 0.625rem); } } }
+
 /* ---- Motion, see DESIGN.md ----
    --glide is for things that move or open, --settle for things that arrive */
 :root { --glide: cubic-bezier(0.32, 0.72, 0, 1); --settle: cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -343,7 +348,7 @@ details[open]::details-content { height: auto; opacity: 1; }
   border-color: transparent; background: transparent; box-shadow: none; }
 .quiet-line:not(:hover, :focus-within) .select__indicator { opacity: 0; }
 
-/* A budget line picked up by its grip (features/budget/useLineDrag.js) */
+/* A budget line picked up by its grip (hooks/useLineDrag.js), or an account */
 .line-lifted { position: fixed; z-index: 60; pointer-events: none; will-change: transform; border-radius: 1rem; background: var(--surface); box-shadow: var(--overlay-shadow), 0 0 0 1px var(--border); }
 /* Income, Needs, Wants and Savings: an outlined box each where there's room for columns */
 @container (min-width: 48rem) {

@@ -1,10 +1,9 @@
-// Dragging budget lines by their grip, up and down and between sections. A lifted copy of the row follows the pointer, a gap opens
+// Dragging rows by their grip, up and down and between sections: budget lines, accounts. A lifted copy of the row follows the pointer, a gap opens
 // where it would land, and the rest slide out of the way. The real row stays in the page, hidden, until you let go: taking it out
 // half way would end the drag on a phone.
 //
 // The page marks each section with data-group={id} and each line's row with data-line-id={id}, all inside `box`.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { canMoveTo } from "./lineOrder.js";
 
 const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const EDGE = 72; // this close to the top or bottom of the screen, the page scrolls
@@ -44,11 +43,11 @@ export function useLineDrag(onDrop) {
     }
   });
 
-  const start = (line) => (e) => {
+  // allowed: the sections it can be dropped in, its own if left out
+  const start = ({ id, grp, allowed = [grp] }, e) => {
     if (e.button !== 0 || live.current) return;
     e.preventDefault();
     const row = e.currentTarget.closest("[data-line-id]"), rect = row.getBoundingClientRect(), y0 = e.clientY;
-    const allowed = canMoveTo(line.grp);
     let y = y0, copy = null, spot = null, frame = 0;
     e.currentTarget.setPointerCapture?.(e.pointerId);
 
@@ -62,7 +61,7 @@ export function useLineDrag(onDrop) {
       document.body.append(copy);
       document.documentElement.classList.add("dragging-line");
       const index = linesIn(row.closest("[data-group]")).filter((el) => el.getBoundingClientRect().top < rect.top).length;
-      spot = { id: line.id, over: line.grp, index, height: rect.height };
+      spot = { id, over: grp, index, height: rect.height };
       setDrag(spot);
     };
     const aim = () => {
@@ -116,7 +115,7 @@ export function useLineDrag(onDrop) {
     const key = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); finish(false); } };
     const listeners = [["pointermove", move], ["pointerup", up], ["pointercancel", up], ["keydown", key]];
     for (const [type, fn] of listeners) window.addEventListener(type, fn, true);
-    live.current = { id: line.id, end: () => { stop(); clear(); } };
+    live.current = { id, end: () => { stop(); clear(); } };
   };
   useEffect(() => () => live.current?.end(), []);
 

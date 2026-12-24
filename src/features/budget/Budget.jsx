@@ -13,6 +13,7 @@ import { Empty, Section } from "../../components/Section.jsx";
 import { Stat } from "../../components/Stat.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
+import { useLineDrag } from "../../hooks/useLineDrag.js";
 import { BillForm } from "../bills/Bills.jsx";
 import { checkedInThisWeek } from "../checkin/status.js";
 import { BillsLine } from "./BillsLine.jsx";
@@ -21,7 +22,6 @@ import { JointCashFlow } from "./JointCashFlow.jsx";
 import { JointPanel } from "./JointPanel.jsx";
 import { placeLine } from "./lineOrder.js";
 import { SortableLines } from "./SortableLines.jsx";
-import { useLineDrag } from "./useLineDrag.js";
 import { useShare } from "./useShare.js";
 import { useStartMonth } from "./useStartMonth.js";
 import { JointPayments } from "./WhoPays.jsx";
@@ -77,7 +77,7 @@ export default function Budget() {
   const [editBill, setEditBill] = useState(null);
   const bills = monthBills(db, visible, key, share);
   const { income, plannedOut, actualOut, actualPlanned } = monthTotals(db, visible, key, share);
-  const left = income - plannedOut;
+  const left = Math.round((income - plannedOut) * 100) / 100; // to the penny, or a stray fraction reads as £0.00 over
   const earlier = db.budget_months.map((m) => m.id).filter((id) => id < key).sort().at(-1);
 
   if (params.get("view") === "trends") return <Navigate to={`/insights${params.get("m") ? `?m=${key}` : ""}`} replace />; // where it used to be

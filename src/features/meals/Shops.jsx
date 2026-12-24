@@ -48,6 +48,7 @@ export function Shops() {
             <Stat label="Last shop" value={money(shops[0].amount)} hint={`${nameOf(shops[0])}, ${dateLabel(shops[0].date)}`} />
           </div>
           <DataTable label="Past shops" rows={rows} sort={sort} onSort={setSort} onRowAction={(s) => ed.open(s)}
+            phoneSort={[["date", "Date", "descending"], ["amount", "Cost", "descending"], ["name", "Where"]]}
             columns={[
               { id: "date", label: "Date", hideOnMobile: true },
               { id: "name", label: "Where" },

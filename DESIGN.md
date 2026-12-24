@@ -10,13 +10,16 @@ We also borrowed the page layout from their live demo (demo.mercury.com). The qu
 - Blocks side by side are always 24px apart (`gap-6`), on every page, so columns line up from one row to the next. Only things inside a block sit closer: form fields, table cells, buttons.
 - In a `stat-row`, the first `Stat` is the page's one big number and the rest are small beside it. Put the number people came for first.
 - Lists of transactions read like a bank statement: date, icon and name, amount, then the quieter details. On phones the details fold under the name.
-- Phones use the same menu as the desktop sidebar, sliding in from the button at the top left, with every sub-page showing. There is no bottom bar. The "Showing" switcher (whose money, to-dos and routine you see) is in there too, and only appears in the top bar when one person is picked.
+- Phones use the same menu as the desktop sidebar, sliding in from the button at the top left. Sub-pages are closed there, with an arrow to open them, unless you're on one. There is no bottom bar. The "Showing" switcher (whose money, to-dos and routine you see) is in there too, and only appears in the top bar when one person is picked.
 - On phones a page's buttons stay on one row and swipe if they need to, with the main one first.
 - On a computer the budget's four groups each get a thin outlined box with no fill, like Mercury's Money in and Money out, with one line under the column headings. A filled card is still for one thing you can open.
 - A checked bill stays where it is, greyed, until the next check-in.
 - Budget lines on a computer read as plain text (`quiet-line`). A field shows its box when you point at it, and the whole line does while you type.
 - Budget lines on phones, and anywhere under 768px of room, use `PhoneRow`: icon, name over details, amount over status, menu. Same row for a bill, a bill inside a group and a line you typed.
+- The top bar on phones is solid, never see-through or blurred, and starts at `--top`. iPhones blur the strip under the clock themselves.
 - Tables have a plain heading row over a line, with no filled bar and no card around them.
+- Every table sorts by its headings. On phones `PhoneSort` lists what you can sort by instead. A list you arrange yourself (budget lines, accounts) uses `SortableRows`, and sorting it is temporary, with a button back to your order. The grips stay while it's sorted: moving a row then saves what's on screen as your order, with Undo.
+- A list that can get long has a `SearchBox` above it. One that never stops growing (Activity) starts with 50 rows and a Show more button.
 
 ## Buttons
 

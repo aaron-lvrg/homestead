@@ -1,15 +1,18 @@
 // Bank-app style activity for Today: a feed of what you've logged
 // (check-in spends, bills that came out, money in and out of pots), newest first. The Activity page has it all as a table.
+import { useDeferredValue, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Receipt, Wallet } from "@gravity-ui/icons";
-import { Card } from "@heroui/react";
+import { Button, Card } from "@heroui/react";
 import { PALETTE, potColor } from "../../../shared/colors.js";
-import { addDays, isoDate, shortDay } from "../../../shared/dates.js";
+import { addDays, dateLabel, isoDate, shortDay } from "../../../shared/dates.js";
 import { money } from "../../../shared/format.js";
+import { amountText, matches } from "../../../shared/search.js";
 import { DataTable, sortRows } from "../../components/DataTable.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { OwnerChip } from "../../components/people.jsx";
 import { Pickable } from "../../components/PickTotal.jsx";
+import { SearchBox } from "../../components/SearchBox.jsx";
 import { Amount } from "../../components/Stat.jsx";
 import { useData } from "../../data.jsx";
 import { useRemembered } from "../../hooks/useRemembered.js";
@@ -17,9 +20,10 @@ import { useRemembered } from "../../hooks/useRemembered.js";
 const shade = (hex) => `color-mix(in oklab, ${hex} 78%, black)`;
 const nameColor = (name = "") => PALETTE[[...name].reduce((t, c) => t + c.charCodeAt(0), 0) % PALETTE.length].hex;
 
+// days: how far back to go, or everything if left out
 function useActivity(days) {
   const { db, visible } = useData();
-  const from = addDays(isoDate(), -days);
+  const from = days == null ? "" : addDays(isoDate(), -days);
   const lines = new Map(db.budget_lines.map((l) => [l.id, l]));
   const shownLines = new Set(visible(db.budget_lines).map((l) => l.id));
   const bills = new Map(visible(db.bills).map((b) => [b.id, b]));
@@ -59,7 +63,7 @@ function Avatar({ item }) {
   );
 }
 
-const dayLabel = (iso) => { const t = isoDate(); return iso === t ? "Today" : iso === addDays(t, -1) ? "Yesterday" : shortDay(iso); };
+const dayLabel = (iso) => { const t = isoDate(); return iso === t ? "Today" : iso === addDays(t, -1) ? "Yesterday" : iso.slice(0, 4) === t.slice(0, 4) ? shortDay(iso) : dateLabel(iso); };
 const signed = (i) => `${i.incoming ? "+" : "−"}${money(i.amount)}`;
 const Price = ({ item }) => (
   <Pickable id={`activity:${item.id}`} name={item.name} amount={item.incoming ? Number(item.amount) : -item.amount}><Amount row>{signed(item)}</Amount></Pickable>
@@ -85,9 +89,10 @@ function Feed({ items }) {
   );
 }
 
-function ActivityTable({ rows, sort, onSort }) {
+function ActivityTable({ rows, sort, onSort, empty }) {
   return (
-    <DataTable label="Activity" rows={rows} sort={sort} onSort={onSort} empty="Nothing logged in the last three months"
+    <DataTable label="Activity" rows={rows} sort={sort} onSort={onSort} empty={empty}
+      phoneSort={onSort && [["date", "Date", "descending"], ["amount", "Amount"], ["name", "Name"]]}
       columns={[
         { id: "date", label: "Date", hideOnMobile: true },
         { id: "name", label: "Name" },
@@ -132,17 +137,36 @@ export function ActivityCard() {
   );
 }
 
+const PAGE = 50; // rows drawn at first, and added by Show more
+
 export default function Activity() {
+  const { ownerName } = useData();
   const [sort, setSort] = useRemembered("activity", { column: "date", direction: "descending" });
-  const items = useActivity(92); // already newest first, so equal days keep that order
+  const [query, setQuery] = useState("");
+  const [most, setMost] = useState(PAGE);
+  const looking = useDeferredValue(query.trim());
+  const all = useActivity(); // already newest first, so equal days keep that order
+  const items = !looking ? all : all.filter((i) => matches(looking, [i.name, i.sub, KIND[i.kind], ownerName(i.owner), i.date, dateLabel(i.date), amountText(i.amount)]));
   const rows = sort.column === "date" && sort.direction === "descending" ? items : sortRows(items, sort, {
     date: (i) => i.date, name: (i) => i.name.toLowerCase(), amount: (i) => (i.incoming ? i.amount : -i.amount),
     detail: (i) => i.sub.toLowerCase(), kind: (i) => KIND[i.kind], owner: (i) => i.owner,
   });
+  const left = rows.length - most;
   return (
     <>
-      <PageHeader title="Activity" description="The last three months of what you've logged: check-in spends, bills that came out and money in and out of pots. Click a column heading to sort" />
-      <ActivityTable rows={rows} sort={sort} onSort={setSort} />
+      <PageHeader title="Activity" description="Everything you've logged: check-in spends, bills that came out and money in and out of pots. Click a column heading to sort" />
+      <div className="flex flex-col gap-4">
+        {all.length > 0 && <SearchBox label="Search activity" value={query} onChange={(q) => { setQuery(q); setMost(PAGE); }} />}
+        {looking && rows.length > 0 && <p className="text-xs text-muted" role="status">{rows.length} found</p>}
+        <ActivityTable rows={rows.slice(0, most)} sort={sort} onSort={(s) => { setSort(s); setMost(PAGE); }}
+          empty={looking ? `Nothing matches “${looking}”` : "Nothing logged yet"} />
+        {left > 0 && (
+          <div className="flex flex-col items-center gap-2">
+            <Button variant="secondary" onPress={() => setMost(most + PAGE)}>Show {Math.min(left, PAGE)} more</Button>
+            <p className="text-xs text-muted tabular-nums">Showing {most} of {rows.length}</p>
+          </div>
+        )}
+      </div>
     </>
   );
 }

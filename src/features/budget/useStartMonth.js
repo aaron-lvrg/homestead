@@ -1,6 +1,6 @@
 import { sum } from "../../../shared/format.js";
 import { useData } from "../../data.jsx";
-import { byOrder } from "./lineOrder.js";
+import { byOrder } from "../../../shared/order.js";
 
 // Lines for a brand-new month: copy the latest earlier month's plan, or a starter template.
 function startMonthLines(db, key) {

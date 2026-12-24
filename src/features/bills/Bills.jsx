@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Plus } from "@gravity-ui/icons";
 import { Button } from "@heroui/react";
 import { isDebt } from "../../../shared/accounts.js";
@@ -7,6 +8,7 @@ import { dateLabel, daysBetween, isoDate } from "../../../shared/dates.js";
 import { debtProblem } from "../../../shared/debts.js";
 import { currencySymbol, money, sum } from "../../../shared/format.js";
 import { monthKey } from "../../../shared/paydays.js";
+import { amountText, matches } from "../../../shared/search.js";
 import { confirmDelete } from "../../components/ConfirmHost.jsx";
 import { DataTable, sortRows } from "../../components/DataTable.jsx";
 import { Field, SelectField } from "../../components/fields.jsx";
@@ -15,6 +17,7 @@ import { FormModal, useEditor } from "../../components/FormModal.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { OwnerChip, useOwnerOptions } from "../../components/people.jsx";
 import { Pickable } from "../../components/PickTotal.jsx";
+import { SearchBox } from "../../components/SearchBox.jsx";
 import { Empty, Meta, Section } from "../../components/Section.jsx";
 import { Stat } from "../../components/Stat.jsx";
 import { useData } from "../../data.jsx";
@@ -39,7 +42,9 @@ export default function Bills() {
   const today = isoDate();
   const bills = visible(db.bills).map((b) => ({ ...b, due: nextDue(b, today) }));
   const [view, setView] = useRemembered("bills", { sort: { column: "due", direction: "ascending" }, filter: "all" });
-  const shown = sortRows(bills.filter((b) => view.filter === "all" || b.category === view.filter), view.sort, {
+  const [query, setQuery] = useState("");
+  const found = bills.filter((b) => matches(query, [b.name, catLabel(b.category), ownerName(b.owner), FREQ_LABEL[b.frequency], !b.active && "Paused", amountText(b.amount)]));
+  const shown = sortRows(found.filter((b) => view.filter === "all" || b.category === view.filter), view.sort, {
     name: (b) => b.name.toLowerCase(),
     due: (b) => (b.active ? b.due : "9999"), // paused bills sink to the end
     amount: (b) => Number(b.amount),
@@ -71,12 +76,16 @@ export default function Bills() {
             <Stat label="Per year" value={money(monthly * 12)} />
             <Stat label="Due in next 30 days" value={money(sum(soon.map((b) => b.amount * w(b))))} hint={`${soon.length} payment${soon.length === 1 ? "" : "s"}`} />
           </div>
-          <Section title="All bills" description="Click a bill to edit or pause it. Click a column heading to sort"
->
-            <FilterTabs label="Show" value={view.filter} onChange={(filter) => setView({ ...view, filter })}
-              options={[["all", "All", bills.length], ...CATEGORIES.filter((c) => bills.some((b) => b.category === c.id))
-                .map((c) => [c.id, c.label, bills.filter((b) => b.category === c.id).length])]} />
+          <Section title="All bills" description="Click a bill to edit or pause it. Click a column heading to sort">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 [&>*]:min-w-0">
+              <FilterTabs label="Show" value={view.filter} onChange={(filter) => setView({ ...view, filter })}
+                options={[["all", "All", found.length], ...CATEGORIES.filter((c) => bills.some((b) => b.category === c.id))
+                  .map((c) => [c.id, c.label, found.filter((b) => b.category === c.id).length])]} />
+              {bills.length > 7 && <SearchBox label="Search bills" value={query} onChange={setQuery} />}
+            </div>
             <DataTable label="Bills" rows={shown} sort={view.sort} onSort={(sort) => setView({ ...view, sort })}
+              phoneSort={[["due", "Next payment"], ["amount", "Amount", "descending"], ["monthly", "Per month", "descending"], ["name", "Name"]]}
+              empty={query.trim() ? `No bills match “${query.trim()}”` : "Nothing here"}
               onRowAction={(b) => ed.open(b)} rowClassName={(b) => (b.active ? "" : "opacity-50")}
               columns={[
                 { id: "name", label: "Bill" },

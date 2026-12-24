@@ -1,5 +1,5 @@
 // Where budget lines go when one is moved. Plain JS, so it can be tested without a browser.
-export const byOrder = (a, b) => a.sort - b.sort || a.created_at.localeCompare(b.created_at);
+import { byOrder } from "../../../shared/order.js";
 
 // Needs and Wants can swap lines. Income and Savings keep theirs: a savings line can feed a pot, and income counts the other way.
 export const canMoveTo = (grp) => (grp === "needs" || grp === "wants" ? ["needs", "wants"] : [grp]);

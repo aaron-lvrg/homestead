@@ -76,7 +76,8 @@ export function Shell() {
         </div>
       </aside>
 
-      <header className="lg:hidden sticky top-0 z-20 flex items-center gap-2 top-wash backdrop-blur px-3 pt-[env(safe-area-inset-top)] min-h-14">
+      {/* solid, and right up to the edge: iPhones blur what is under a see-through bar, title and buttons included. See --top in index.css */}
+      <header className="lg:hidden sticky top-0 z-20 flex items-center gap-2 bg-background px-3 pt-(--top) min-h-14">
         <PhoneMenu />
         <span className="font-medium truncate">{current}</span>
         <div className="ml-auto flex items-center gap-1"><AddUpButton /><HideAmounts />

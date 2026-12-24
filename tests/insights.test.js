@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { spentAndSaved } from "../shared/budget.js";
 import { monthInsights } from "../shared/insights.js";
 
 const line = (month, grp, name, planned, extra = {}) => ({ id: `${month}-${name}`, month, grp, name, planned, actual: null, owner: "joint", ...extra });
@@ -30,4 +31,11 @@ test("a finished month uses what was spent", () => {
 test("a first month has nothing to compare with, and an empty one says nothing", () => {
   assert.deepEqual(texts(nov, "2026-11"), ["£700 of this month's income isn't planned yet", "10% of income is set aside for savings"]);
   assert.deepEqual(texts(nov, "2026-12"), []);
+});
+
+test("a month's savings are counted apart from its spending", () => {
+  const dec = [line("2026-12", "income", "Pay", 1000), line("2026-12", "needs", "Food", 240, { actual: 250 }), line("2026-12", "wants", "Fun", 60), line("2026-12", "savings", "ISA", 100, { actual: 150 }), line("2026-12", "savings", "Pot", 50)];
+  assert.deepEqual(spentAndSaved(db([...nov, ...dec]), all, "2026-12"), { planned: 300, toSave: 150, actual: 250, saved: 200 }); // ISA as filled in, Pot as planned
+  assert.deepEqual(spentAndSaved(db(nov), all, "2026-11"), { planned: 200, toSave: 100, actual: null, saved: 100 });
+  assert.deepEqual(spentAndSaved(db(nov), all, "2026-11", () => 0.5), { planned: 100, toSave: 50, actual: null, saved: 50 });
 });

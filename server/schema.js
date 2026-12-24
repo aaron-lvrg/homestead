@@ -51,6 +51,7 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS apr numeric;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS payment numeric;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS in_net_worth boolean; -- null = default for the type
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS color text;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS sort integer NOT NULL DEFAULT 0; -- your own order on Net worth. All 0 = never arranged
 ALTER TABLE pots ADD COLUMN IF NOT EXISTS rate numeric; -- interest, % a year (AER), for projections
 ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS pot_id uuid REFERENCES pots ON DELETE SET NULL; -- a Savings line's pot: sets that pot's monthly top-up -- the account's card colour on Today (a PALETTE or CARD_COLORS id)
 ALTER TABLE pots ADD COLUMN IF NOT EXISTS held_in uuid REFERENCES accounts ON DELETE SET NULL; -- null = a bank-app pot

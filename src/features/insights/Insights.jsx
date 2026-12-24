@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "@gravity-ui/icons";
 import { Button } from "@heroui/react";
-import { monthTotals } from "../../../shared/budget.js";
+import { spentAndSaved } from "../../../shared/budget.js";
 import { addMonths, monthLabel } from "../../../shared/dates.js";
 import { monthInsights } from "../../../shared/insights.js";
 import { isCalendarMonths, monthKey, periodLabel } from "../../../shared/paydays.js";
@@ -40,8 +40,8 @@ function Month({ tabs }) {
   const share = useShare();
   const exists = db.budget_months.some((m) => m.id === key);
   const trend = db.budget_months.map((m) => m.id).sort().slice(-12).map((id) => {
-    const t = monthTotals(db, visible, id, share);
-    return { label: monthLabel(id, true), planned: t.plannedOut, actual: t.actualOut };
+    const { planned, toSave, actual, saved } = spentAndSaved(db, visible, id, share);
+    return { label: monthLabel(id, true), plan: planned + toSave, planned, actual, saved: id > monthKey() ? 0 : saved }; // a month that hasn't started hasn't saved anything
   });
   return (
     <>
@@ -62,9 +62,9 @@ function Month({ tabs }) {
         )}
         {exists && <MoneyFlow monthKey={key} />}
         {trend.length > 1 && (
-          <Section title="Month by month" description="Planned spending and saving vs what actually went out">
-            <TrackBars data={trend} valueKey="actual" trackKey="planned" title={`Spent and saved over ${trend.length} months`}
-              valueLabel="Actual" trackLabel="Planned" />
+          <Section title="Month by month" description="What you spent against the plan, and what you saved on top. Red is spending over the plan. Savings count as planned until you fill in the actual amount">
+            <TrackBars data={trend} valueKey="actual" trackKey="plan" limitKey="planned" savedKey="saved" title={`Spent over ${trend.length} months`}
+              valueLabel="Spent" trackLabel="Planned" />
           </Section>
         )}
         {exists && <Breakdowns monthKey={key} />}

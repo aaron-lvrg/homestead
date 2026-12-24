@@ -104,9 +104,9 @@ export function Year({ tabs }) {
           </div>
 
           {per.length > 1 && (
-            <Section title="Month by month" description="How much of each month's income went on spending. Actuals where you filled them in, otherwise the plan">
+            <Section title="Month by month" description="How much of each month's income went on spending, and what you saved on top. Red is where the two come to more than the income. Actuals where you filled them in, otherwise the plan">
               <TrackBars data={per} height={280} valueKey="spent" trackKey="income" title={`Spent in ${per.length} months`}
-                valueLabel="Spent" trackLabel="Income" />
+                valueLabel="Spent" trackLabel="Income" savedKey="saved" />
             </Section>
           )}
 

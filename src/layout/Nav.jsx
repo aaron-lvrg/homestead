@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { LayoutSideContentLeft, Moon, Sun } from "@gravity-ui/icons";
+import { ChevronDown, LayoutSideContentLeft, Moon, Sun } from "@gravity-ui/icons";
 import { Button } from "@heroui/react";
 import { Mark, StatusMark } from "../components/Mark.jsx";
 import { PersonTabs } from "../components/people.jsx";
@@ -14,6 +15,7 @@ export function Nav({ collapsed = false, onToggle, expanded = false }) {
   const { dark } = useLook();
   const { system } = useSystem();
   const { pathname } = useLocation();
+  const [opened, setOpened] = useState({}); // phones: sub-pages opened or closed with the arrow, until the menu shuts
   const navItem = ({ to, label, icon: Icon, child }) => (
     <NavLink key={to} to={to} end={to === "/" || NAV.some((n) => n.to.startsWith(`${to}/`))} title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
@@ -66,10 +68,19 @@ export function Nav({ collapsed = false, onToggle, expanded = false }) {
             {!collapsed && g && <p className="px-2 pb-1 text-xs text-muted">{g}</p>}
             {NAV.filter((n) => n.group === g && !n.child && !n.unlisted).map((n) => {
               const kids = NAV.filter((c) => c.parent === n.to);
-              const open = kids.length > 0 && (expanded || pathname === n.to || kids.some((c) => c.to === pathname));
+              const inside = kids.some((c) => c.to === pathname);
+              const open = kids.length > 0 && (expanded ? opened[n.to] ?? inside : inside || pathname === n.to);
               return (
                 <div key={n.to} className="flex flex-col gap-0.5">
-                  {navItem(n)}
+                  {expanded && kids.length > 0 ? (
+                    <div className="flex items-center gap-1 [&>a]:flex-1 [&>a]:min-w-0">
+                      {navItem(n)}
+                      <Button isIconOnly variant="ghost" className="shrink-0 size-11 text-muted" aria-expanded={open} aria-label={`Pages under ${n.label}`}
+                        onPress={() => setOpened({ ...opened, [n.to]: !open })}>
+                        <ChevronDown className={`size-4 transition-transform duration-250 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+                      </Button>
+                    </div>
+                  ) : navItem(n)}
                   {kids.length > 0 && <Reveal open={open} className="-mt-0.5"><div className={`flex flex-col gap-0.5 mt-0.5 ${collapsed ? "items-center" : "ml-[21px] pl-2.5 border-l border-border"}`}>{kids.map(navItem)}</div></Reveal>}
                 </div>
               );

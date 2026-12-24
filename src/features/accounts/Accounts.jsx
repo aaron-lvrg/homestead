@@ -3,30 +3,27 @@ import { useSearchParams } from "react-router-dom";
 import { Percent, Plus } from "@gravity-ui/icons";
 import { Button, Input } from "@heroui/react";
 import {
-  ACCOUNT_TYPES, activeAccounts, countsInNetWorth, inNetWorthView, isDebt, latestBalance, netWorthNow, netWorthParts, netWorthSeries,
+  ACCOUNT_TYPES, countsInNetWorth, inNetWorthView, isDebt, latestBalance, netWorthSeries,
   ownPotsTotal,
 } from "../../../shared/accounts.js";
 import { dateLabel, isoDate } from "../../../shared/dates.js";
 import { currencySymbol, money, money0, region, sum } from "../../../shared/format.js";
-import { inPeriod, monthKey } from "../../../shared/paydays.js";
-import { potBalance } from "../../../shared/pots.js";
 import { confirmDelete } from "../../components/ConfirmHost.jsx";
-import { DataTable, sortRows } from "../../components/DataTable.jsx";
+import { sortRows } from "../../components/DataTable.jsx";
 import { Field, SelectField } from "../../components/fields.jsx";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { FormModal, useEditor } from "../../components/FormModal.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
-import { OwnerChip, useOwnerOptions } from "../../components/people.jsx";
-import { Pickable } from "../../components/PickTotal.jsx";
-import { Empty, Meta, Section } from "../../components/Section.jsx";
+import { useOwnerOptions } from "../../components/people.jsx";
+import { Empty, Section } from "../../components/Section.jsx";
 import { Stat } from "../../components/Stat.jsx";
 import { useData } from "../../data.jsx";
 import { useRemembered } from "../../hooks/useRemembered.js";
+import { AccountList } from "./AccountList.jsx";
 import { AllowancesModal } from "./Allowances.jsx";
 import { BalanceField, BalanceHistory, Popup, saveBalance } from "./balances.jsx";
 import { NetWorthBreakdown, NetWorthChart, SavingPanel } from "./NetWorthChart.jsx";
-import { PartsPanel } from "./PartsPanel.jsx";
-import { isThing, typeLabel } from "./types.js";
+import { isThing } from "./types.js";
 
 export default function Accounts() {
   const { db, create, update, remove, visible } = useData();
@@ -41,11 +38,14 @@ export default function Accounts() {
   // the allowances pop-up is in the address (?allowances=1) so the old Allowances link still lands on it
   const [params, setParams] = useSearchParams();
   const owners = useOwnerOptions();
-  const accounts = activeAccounts(db, visible);
   const all = visible(db.accounts);
   const pots = visible(db.pots);
   const series = netWorthSeries(all, db.account_balances, pots, db.pot_entries, view);
   const bal = (a) => latestBalance(db.account_balances, a.id);
+  // Your own order once someone has moved one. Until then the biggest comes first and what you owe is at the bottom.
+  const arranged = db.accounts.some((a) => a.sort > 0);
+  const ordered = arranged ? db.accounts : sortRows(db.accounts, { column: "balance", direction: "descending" }, { balance: (a) => (isDebt(a.type) ? -1 : 1) * (bal(a)?.balance ?? 0) });
+  const accounts = visible(ordered).filter((a) => !a.archived);
   const counted = accounts.filter((a) => inNetWorthView(a, view));
   const inOwnPots = ownPotsTotal(db, pots);
   const assets = sum(counted.filter((a) => !isDebt(a.type)).map((a) => bal(a)?.balance ?? 0)) + inOwnPots;
@@ -62,18 +62,11 @@ export default function Accounts() {
       await update("accounts", ed.editing.id, data);
       return saveBalance({ create, update }, ed.editing.id, bal(ed.editing), { balance, how });
     }
-    const acc = await create("accounts", data);
-    if (acc) await create("account_balances", { account_id: acc.id, balance: opening, date: isoDate() });
+    const acc = await create("accounts", { ...data, sort: arranged ? Math.max(...db.accounts.map((a) => a.sort)) + 1 : 0 });
+    if (!acc) return;
+    await create("account_balances", { account_id: acc.id, balance: opening, date: isoDate() });
+    if (inNetWorthView(acc, "everything") && !inNetWorthView(acc, "savings")) setView({ view: "everything" }); // so you see what you just added
   };
-
-  const [sort, setSort] = useRemembered("accounts", { column: "balance", direction: "descending" });
-  const heldIn = (a) => sum(db.pots.filter((p) => p.held_in === a.id).map((p) => potBalance(db.pot_entries, p.id)));
-  const rows = sortRows(accounts, sort, {
-    name: (a) => a.name.toLowerCase(),
-    type: (a) => ACCOUNT_TYPES.findIndex((t) => t.id === a.type),
-    updated: (a) => bal(a)?.date ?? "",
-    balance: (a) => (isDebt(a.type) ? -1 : 1) * (bal(a)?.balance ?? 0),
-  });
 
   const saveBalances = async ({ date, ...v }) => {
     for (const a of accounts) {
@@ -110,37 +103,13 @@ export default function Accounts() {
                 leftOut.length && `not ${leftOut.length} current account${leftOut.length === 1 ? "" : "s"}`].filter(Boolean).join(", ") || undefined} />
             <Stat label="What you owe" value={money(debts)} hint={!full && onlyFull.some((a) => isDebt(a.type)) ? "Loans and mortgages are in Everything" : undefined} />
           </div>
-          {full && <PartsPanel parts={netWorthParts(db, accounts, pots)} total={netWorthNow(db, accounts, pots, view)} />}
           {series.length > 0 && (
             <Section title="Over time">
               <NetWorthChart view={view} />
             </Section>
           )}
-          <Section title="Accounts" description="Click an account to change its balance, edit, close or delete it. Click a column heading to sort">
-            <DataTable label="Accounts" rows={rows} sort={sort} onSort={setSort} onRowAction={openForm}
-              columns={[
-                { id: "name", label: "Account" },
-                { id: "type", label: "Type", hideOnMobile: true },
-                { id: "updated", label: "Updated", hideOnMobile: true },
-                { id: "balance", label: "Balance", align: "right" },
-              ]}
-              renderCell={(a, col) => {
-                const b = bal(a);
-                return ({
-                  name: (
-                    <span className="flex flex-col gap-1 min-w-0">
-                      <span className="text-sm font-medium truncate">{a.name}</span>
-                      <Meta><span className="sm:hidden">{typeLabel(a.type)}</span><OwnerChip owner={a.owner} />{!countsInNetWorth(a) ? "Not in net worth" : !inNetWorthView(a, view) && "Only in Everything"}
-                        {heldIn(a) > 0 && <span className={heldIn(a) > (b?.balance ?? 0) ? "text-warning" : ""}>
-                          {money0(heldIn(a))} set aside in pots{heldIn(a) > (b?.balance ?? 0) ? ", more than it holds" : ""}</span>}</Meta>
-                    </span>
-                  ),
-                  type: <span className="text-sm text-muted">{typeLabel(a.type)}</span>,
-                  updated: <span className={`text-xs tabular-nums ${b && inPeriod(b.date, monthKey()) ? "text-muted" : "text-warning"}`}>{b ? dateLabel(b.date) : "Never"}</span>,
-                  balance: <Pickable id={`account:${a.id}`} name={a.name} amount={(isDebt(a.type) ? -1 : 1) * Number(b?.balance ?? 0)} className="text-sm font-medium whitespace-nowrap">{isDebt(a.type) && "−"}{money(b?.balance ?? 0)}</Pickable>,
-                })[col];
-              }} />
-          </Section>
+          <AccountList all={ordered} accounts={full ? accounts : accounts.filter((a) => !onlyFull.includes(a))} onOpen={openForm}
+            more={full ? 0 : onlyFull.length} onMore={() => setView({ view: "everything" })} />
           <SavingPanel view={view} />
         </div>
       )}

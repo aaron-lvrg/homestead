@@ -64,6 +64,21 @@ export function monthTotals(db, visible, key, weight = NO_SHARE) {
   };
 }
 
+// A month's spending (needs, wants and bills) apart from its savings, for charts. actual is null until something is filled in.
+// Savings count as planned until you fill in what you really saved.
+export function spentAndSaved(db, visible, key, weight = NO_SHARE) {
+  const lines = visible(db.budget_lines.filter((l) => l.month === key)).map((l) => ({ grp: l.grp, planned: l.planned * weight(l, key), actual: lineActual(db, l), w: weight(l, key) }));
+  const spending = lines.filter((l) => l.grp === "needs" || l.grp === "wants"), filled = spending.filter((l) => l.actual != null);
+  const bills = monthBills(db, visible, key, weight);
+  const savings = lines.filter((l) => l.grp === "savings");
+  return {
+    planned: sum(spending, "planned") + bills.total,
+    toSave: sum(savings, "planned"),
+    actual: filled.length ? sum(filled.map((l) => l.actual * l.w)) + bills.actual : null,
+    saved: sum(savings.map((l) => (l.actual == null ? l.planned : l.actual * l.w))),
+  };
+}
+
 // Planned money for a month split three ways, plus every line and bill as its own item (biggest first).
 // Same weighting as monthTotals, so a person's view counts their share of joint things.
 export function monthBreakdown(db, visible, key, weight = NO_SHARE) {

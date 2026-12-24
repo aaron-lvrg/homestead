@@ -16,7 +16,9 @@ export function PhoneMenu() {
       <Drawer.Backdrop isOpen={open} onOpenChange={setOpen}>
         <Drawer.Content placement="left">
           {/* pan-y: HeroUI turns touch scrolling off so you can swipe the drawer shut. This keeps the swipe and lets a finger scroll */}
-          <Drawer.Dialog aria-label="Menu" style={{ touchAction: "pan-y" }} className="w-72 overflow-y-auto overscroll-contain [scrollbar-width:none] sidebar-tint px-4 pb-0 pt-[calc(1rem+env(safe-area-inset-top))]">
+          <Drawer.Dialog aria-label="Menu" style={{ touchAction: "pan-y" }} className="w-72 overflow-y-auto overscroll-contain [scrollbar-width:none] sidebar-tint px-4 py-0">
+            {/* the menu scrolls behind this, not behind the clock */}
+            <div aria-hidden className="sticky top-0 z-10 shrink-0 sidebar-tint h-[calc(1rem+var(--top))]" />
             <div className="min-h-full shrink-0 flex flex-col [&>*]:flex-1" onClick={(e) => e.target.closest("a") && setOpen(false)}><Nav expanded /></div>
           </Drawer.Dialog>
         </Drawer.Content>
