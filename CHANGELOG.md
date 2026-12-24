@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-24
+
 **Money**
 - Put your accounts in your own order by dragging them on **Net worth**, like budget lines. Click a column heading to sort instead, and **Back to your order** to go back. The Savings view only lists what counts there, with a link to the rest.
 - Search your bills and your activity. Activity now goes back to the first thing you logged, 50 at a time, instead of three months.
