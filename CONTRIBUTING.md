@@ -1,6 +1,8 @@
 # Contributing
 
-Bug reports and small fixes are welcome. For anything bigger, open an issue first, so you don't build something that doesn't fit.
+Bug reports and ideas are welcome, as issues. Pull requests can't be merged just yet: Homestead needs a short contributor agreement first, and there isn't one so far. Open an issue before writing any code.
+
+If you're changing your own copy, this is how things are done here:
 
 1. Set it up as in [Development](README.md#development).
 2. Money and date rules live in `shared/`, with tests in `tests/`. Change a rule, change its test.

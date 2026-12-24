@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+**Money**
+- Put your accounts in your own order by dragging them on **Net worth**, like budget lines. Click a column heading to sort instead, and **Back to your order** to go back. The Savings view only lists what counts there, with a link to the rest.
+- Search your bills and your activity. Activity now goes back to the first thing you logged, 50 at a time, instead of three months.
+- Insights: month by month shows what you spent, with what you saved on top in green and any overspend in red.
+
+**On phones**
+- Sort bills, accounts, activity and past shops by more than the two columns that fit.
+- Sub-pages in the menu stay closed until you press the arrow beside them.
+
+**Fixes**
+- The top bar is no longer blurred in the installed iPhone app.
+- A month planned to the penny no longer says "Over-planned £0.00".
+- Long names no longer push amounts off the edge in tables on phones.
+
+**License**
+- Homestead is now under the AGPL-3.0 license instead of MIT. Nothing changes if you run it for your own household. If you let other people use a changed version, you have to offer them its source code.
+- Settings → Data has a link to the source code.
+
 **For developers**
 - Three new API routes: `/api/v1/food-shop` (this week's meals, the shopping list and recent shops), `/api/v1/routine` and `/api/v1/todos`.
 

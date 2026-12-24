@@ -120,6 +120,9 @@ export function BackupStatus({ system, refresh }) {
   );
 }
 
+// The AGPL asks for this link. If you run a changed version for other people, point it at your source.
+const SOURCE = "https://github.com/aaron-lvrg/homestead";
+
 export function VersionStatus({ system, children }) {
   if (!system) return null;
   const { version, update } = system, { latest } = update;
@@ -134,6 +137,8 @@ export function VersionStatus({ system, children }) {
           <div className="pt-3">{children}</div>
         </SettingRow>
       )}
+      <SettingRow label="Source code" hint="Homestead is open source, under the AGPL-3.0 license"
+        action={<a href={SOURCE} target="_blank" rel="noreferrer" className={link}>View on GitHub</a>} />
     </div>
   );
 }

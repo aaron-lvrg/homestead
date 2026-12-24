@@ -9,7 +9,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY package.json ./
+COPY package.json LICENSE ./
 COPY server ./server
 COPY shared ./shared
 # so "node backup.js" and "node reset-password.js" work from /app, as the README and compose files have them

@@ -304,4 +304,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) to report
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 aaron-lvrg
+
+Homestead is open source under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0). You can run it, change it and share it for free. If you share a changed version, or let other people use one over a network, you have to offer them its source code under the same license.
+
+If you do that, point the **Source code** link in Settings → Data (`SOURCE` in `src/features/settings/system.jsx`) at your version.
