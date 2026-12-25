@@ -3,7 +3,7 @@ import { Plus } from "@gravity-ui/icons";
 import { Button, Card, Label, ProgressBar } from "@heroui/react";
 import { dateLabel, isoDate } from "../../../shared/dates.js";
 import { currencySymbol, money } from "../../../shared/format.js";
-import { goalStatus, potBalance } from "../../../shared/pots.js";
+import { goalStatus, potBalance, startWait } from "../../../shared/pots.js";
 import { confirmDelete } from "../../components/ConfirmHost.jsx";
 import { Field, SelectField } from "../../components/fields.jsx";
 import { FormModal, useEditor } from "../../components/FormModal.jsx";
@@ -32,7 +32,7 @@ const STATUS = {
 function goalInfo(db, goal) {
   const pot = db.pots.find((p) => p.id === goal.pot_id);
   const saved = pot ? potBalance(db.pot_entries, pot.id) : 0;
-  const status = goalStatus(goal, saved, pot?.monthly ?? 0, isoDate(), pot?.rate);
+  const status = goalStatus(goal, saved, pot?.monthly ?? 0, isoDate(), pot?.rate, pot ? startWait(pot) : 0);
   // Without a pot there's nothing saving towards it, so "behind"/"on track" would be misleading.
   if (!pot && ["behind", "on-track"].includes(status.state)) return { pot, saved, ...status, state: "no-pot" };
   return { pot, saved, ...status };

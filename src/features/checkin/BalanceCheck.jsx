@@ -4,11 +4,11 @@ import { Button, Card } from "@heroui/react";
 import { balanceCheck, isDebt } from "../../../shared/accounts.js";
 import { dateLabel, isoDate, monthLabel } from "../../../shared/dates.js";
 import { monthKey } from "../../../shared/paydays.js";
+import { pendingTopups } from "../../../shared/pots.js";
 import { OwnerChip } from "../../components/people.jsx";
 import { Reveal } from "../../components/Reveal.jsx";
 import { useData } from "../../data.jsx";
 import { useRemembered } from "../../hooks/useRemembered.js";
-import { pendingTopups } from "../pots/TopupList.jsx";
 import { billsToConfirm } from "./status.js";
 
 // Once a pay period: is every account and pot what the bank says? Shown here and as a job on Today.
@@ -65,7 +65,7 @@ export function BalanceCheckSection() {
   // a balance typed today already includes earlier payments, so ticking the bill afterwards wouldn't take it off
   const billFor = (i) => (i.kind === "account" ? unticked.find((u) => u.bill.debt_id === i.id)?.bill : null);
   const waiting = (i) => (billFor(i) ? `Tick ${billFor(i).name} under bills first, or type the figure with that payment taken off`
-    : i.kind === "pot" && pendingTopups(db, db.pots.filter((p) => p.id === i.id)).length ? "This month's top-up isn't ticked yet. If it's in this figure, tick it on Today first" : null);
+    : i.kind === "pot" && pendingTopups(db.pot_entries, db.pots.filter((p) => p.id === i.id)).length ? "This month's top-up isn't all in yet. If it's in this figure, tick it on Today first" : null);
   // Saves one figure. An account gets a balance dated today; a pot gets an entry for the difference. Returns whether it worked.
   const put = async (i, value) => {
     if (i.kind === "account") return !!(await create("account_balances", { account_id: i.id, balance: value, date: isoDate() }));

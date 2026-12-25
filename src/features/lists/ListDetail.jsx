@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowUpRightFromSquare, Plus, TrashBin } from "@gravity-ui/icons";
 import { Button, Card, Input } from "@heroui/react";
 import { currencySymbol, money } from "../../../shared/format.js";
-import { eta, monthsTo, potBalance } from "../../../shared/pots.js";
+import { eta, monthsTo, potBalance, startWait } from "../../../shared/pots.js";
 import { SortHeader, sortRows } from "../../components/DataTable.jsx";
 import { CommitInput } from "../../components/fields.jsx";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
@@ -142,7 +142,7 @@ export function ListDetail() {
             <span>
               {pot.name} has <span className="font-medium tabular-nums">{money(potBal)}</span>.{" "}
               {potBal >= need ? "That covers this list."
-                : `You're ${money(need - potBal)} short. At ${money(pot.monthly)}/month you can afford it by ${eta(monthsTo(potBal, need, pot.monthly, pot.rate))}.`}
+                : `You're ${money(need - potBal)} short. At ${money(pot.monthly)}/month you can afford it by ${eta(monthsTo(potBal, need, pot.monthly, pot.rate, startWait(pot)))}.`}
             </span>
           </p>
         )}

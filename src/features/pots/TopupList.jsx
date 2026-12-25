@@ -1,20 +1,13 @@
-import { CircleCheck } from "@gravity-ui/icons";
-import { Button } from "@heroui/react";
 import { isoDate } from "../../../shared/dates.js";
 import { money } from "../../../shared/format.js";
-import { inPeriod, monthKey } from "../../../shared/paydays.js";
+import { TOPUP_NOTE } from "../../../shared/pots.js";
 import { Dot } from "../../components/Mark.jsx";
+import { MovedButton } from "../../components/MovedButton.jsx";
 import { Pickable } from "../../components/PickTotal.jsx";
 import { useData } from "../../data.jsx";
 import { usePotColor } from "../../hooks/usePotColor.js";
 
-const TOPUP_NOTE = "Monthly top-up";
-
-export function pendingTopups(db, pots, key = monthKey()) {
-  return pots.filter((p) => p.monthly > 0 &&
-    !db.pot_entries.some((e) => e.pot_id === p.id && e.note === TOPUP_NOTE && inPeriod(e.date, key)));
-}
-
+// pots: from pendingTopups
 export function TopupList({ pots }) {
   const { create } = useData();
   const colorOf = usePotColor();
@@ -22,11 +15,13 @@ export function TopupList({ pots }) {
     <ul className="flex flex-col gap-2">
       {pots.map((p) => (
         <li key={p.id} className="flex items-center justify-between gap-3">
-          <span className="text-sm flex items-center gap-2"><Dot color={colorOf(p)} /><span><Pickable id={`topup:${p.id}`} name={`${p.name} top-up`} amount={Number(p.monthly)} className="font-medium !-ml-1 !-mr-0.5">{money(p.monthly)}</Pickable> into {p.name}</span></span>
-          <Button size="sm" variant="secondary"
-            onPress={() => create("pot_entries", { pot_id: p.id, amount: p.monthly, note: TOPUP_NOTE, date: isoDate() })}>
-            <CircleCheck className="size-4" />I've moved it
-          </Button>
+          <span className="text-sm flex items-center gap-2 min-w-0"><Dot color={colorOf(p)} />
+            <span className="min-w-0">
+              <span className="block"><Pickable id={`topup:${p.id}`} name={`${p.name} top-up`} amount={p.left} className="font-medium !-ml-1 !-mr-0.5">{money(p.left)}</Pickable> into {p.name}</span>
+              {p.moved > 0 && <span className="block text-xs text-muted">{money(p.moved)} of {money(p.monthly)} already in</span>}
+            </span>
+          </span>
+          <MovedButton what={p.name} onPress={() => create("pot_entries", { pot_id: p.id, amount: p.left, note: TOPUP_NOTE, date: isoDate() })} />
         </li>
       ))}
     </ul>

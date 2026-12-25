@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eta, goalStatus, monthsTo, potBalance, potPace, runningSeries } from "../shared/pots.js";
+import { planPots } from "../shared/budget.js";
+import { eta, goalStatus, monthsTo, pendingTopups, potBalance, potPace, runningSeries, startsLater, startWait } from "../shared/pots.js";
 
 test("goals and pots", () => {
   assert.equal(monthsTo(300, 300, 50), 0);
@@ -24,4 +25,34 @@ test("pot pace", () => {
   assert.equal(p.spent, 70); // the -50 is money added, not spending
   assert.equal(p.diff, 30); // £30 under pace
   assert.equal(p.points[10].spent, null); // the 11th is in the future
+});
+
+test("top-ups count what's already in, however it was added", () => {
+  const pots = [{ id: "holiday", monthly: 400 }], at = (rows) => pendingTopups(rows.map((r) => ({ pot_id: "holiday", date: "2026-12-05", ...r })), pots, "2026-12", "2026-12-20");
+  assert.equal(at([])[0].left, 400);
+  assert.deepEqual(at([{ amount: 300, note: "Payday" }]).map((p) => [p.moved, p.left]), [[300, 100]]);
+  assert.deepEqual(at([{ amount: 300, note: "" }, { amount: 100, note: "Monthly top-up" }]), []);
+  assert.deepEqual(at([{ amount: 400, note: "Monthly top-up" }, { amount: -250, note: "Flights" }]), []); // spending it doesn't ask for it again
+  assert.equal(at([{ amount: 400, note: "Monthly top-up", date: "2026-11-30" }])[0].left, 400); // last month's
+  for (const note of ["Starting balance", "Balance went up", "Interest", "Left over from Nov 2026 Food"]) assert.equal(at([{ amount: 400, note }])[0].left, 400, note);
+  assert.equal(at([{ amount: 133.33 }, { amount: 133.33 }])[0].left, 133.34);
+});
+
+test("a pot can start on a later day", () => {
+  const pot = { id: "car", monthly: 100, start_date: "2027-01-29" };
+  const left = (p, key, today) => pendingTopups([], [p], key, today).length;
+  assert.equal(left(pot, "2027-01", "2027-01-28"), 0);
+  assert.equal(left(pot, "2027-01", "2027-01-29"), 1);
+  assert.equal(left({ ...pot, start_date: null }, "2026-12", "2026-12-25"), 1);
+  // a line in the budget is a plan for that month, so it wins
+  const [planned] = planPots({ pots: [pot], budget_lines: [{ month: "2026-12", pot_id: "car", planned: 60 }] }, "2026-12");
+  assert.equal(startsLater(planned, "2026-12-25"), false);
+  assert.equal(left(planned, "2026-12", "2026-12-25"), 1);
+  // the goal date moves by the months nothing goes in
+  assert.equal(startWait(pot, "2026-12-25"), 0); // next month
+  assert.equal(startWait({ ...pot, start_date: "2027-04-01" }, "2026-12-25"), 3);
+  assert.equal(startWait(pot, "2027-02-10"), 0);
+  assert.equal(monthsTo(0, 800, 100, 0, 3), 11);
+  assert.equal(monthsTo(0, 1200, 100, 5, 3), 15);
+  assert.equal(goalStatus({ target: 1200, target_date: "2027-12-15" }, 0, 100, "2026-12-15", 0, 3).state, "behind");
 });

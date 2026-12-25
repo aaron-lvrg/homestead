@@ -9,6 +9,7 @@ import { weeklyPots } from "../../../shared/budget.js";
 import { addMonths, checkinDayName, dateLabel, daysBetween, isoDate, monthLabel } from "../../../shared/dates.js";
 import { money, sum } from "../../../shared/format.js";
 import { monthKey, periodRange } from "../../../shared/paydays.js";
+import { pendingTopups, startsLater } from "../../../shared/pots.js";
 import { streak, tickSet } from "../../../shared/routine.js";
 import { jointPlan } from "../../../shared/split.js";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
@@ -24,7 +25,7 @@ import { LeftoverActions, useLeftovers } from "../budget/Payday.jsx";
 import { useStartMonth } from "../budget/useStartMonth.js";
 import { useBalanceCheck } from "../checkin/BalanceCheck.jsx";
 import { billsToConfirm, checkedInThisWeek } from "../checkin/status.js";
-import { pendingTopups, TopupList } from "../pots/TopupList.jsx";
+import { TopupList } from "../pots/TopupList.jsx";
 import { TodosDue, useTodosDue } from "../todos/Todos.jsx";
 
 function Task({ done, title, children }) {
@@ -147,7 +148,7 @@ export function MonthTodo({ tabs }) {
   const balances = useBalanceCheck();
   const lines = visible(db.budget_lines);
   const hasMonth = db.budget_months.some((m) => m.id === key);
-  const pending = pendingTopups(db, pots);
+  const pending = pendingTopups(db.pot_entries, pots);
   const prevExists = db.budget_months.some((m) => m.id === prevKey);
   const prevMissing = lines.filter((l) => l.month === prevKey && l.grp !== "income" && !l.weekly && l.actual == null).length;
   const thisMissing = lines.filter((l) => l.month === key && l.grp !== "income" && !l.weekly && l.actual == null).length;
@@ -171,8 +172,8 @@ export function MonthTodo({ tabs }) {
     [hasWeekly || billsToCheck > 0, checkedInThisWeek(setting) && !billsToCheck, `${checkinDayName()} check-in: go through this week's spending and bills`, <>
       {billsToCheck > 0 && <p className="text-sm text-muted">{billsToCheck} bill{billsToCheck === 1 ? "" : "s"} to tick off</p>}
       <Go to="/checkin">Open check-in</Go></>, billsToCheck > 0 ? `${billsToCheck} bill${billsToCheck === 1 ? "" : "s"} to tick off` : "Log this week's spends"],
-    [pots.some((p) => p.monthly > 0), !pending.length, "Move money into your pots", <TopupList key="t" pots={pending} />,
-      `${pending.length} pot${pending.length === 1 ? "" : "s"} · ${money(sum(pending, "monthly"), 0)}`],
+    [pots.some((p) => p.monthly > 0 && !startsLater(p)), !pending.length, "Move money into your pots", <TopupList key="t" pots={pending} />,
+      `${pending.length} pot${pending.length === 1 ? "" : "s"} · ${money(sum(pending, "left"), 0)}`],
     [balances.items.length > 0 && !balances.dismissed, !balances.pending, "Check every balance", <>
       <p className="text-sm text-muted">{balances.pending} of {balances.items.length} accounts and pots not checked this month</p>
       <Go to="/checkin">Open balance check</Go></>, `${balances.pending} not checked this month`],

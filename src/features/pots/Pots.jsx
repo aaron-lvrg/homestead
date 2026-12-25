@@ -4,7 +4,7 @@ import { Button } from "@heroui/react";
 import { isDebt } from "../../../shared/accounts.js";
 import { PALETTE } from "../../../shared/colors.js";
 import { currencySymbol, money, sum } from "../../../shared/format.js";
-import { potBalance, runningSeries } from "../../../shared/pots.js";
+import { pendingTopups, potBalance, runningSeries, startsLater } from "../../../shared/pots.js";
 import { TrendChart } from "../../components/charts/TrendChart.jsx";
 import { confirmDelete } from "../../components/ConfirmHost.jsx";
 import { ColorField, Field, SelectField } from "../../components/fields.jsx";
@@ -16,7 +16,7 @@ import { Empty, Section } from "../../components/Section.jsx";
 import { Stat } from "../../components/Stat.jsx";
 import { useData } from "../../data.jsx";
 import { PotCard, UpdatePot } from "./PotCard.jsx";
-import { pendingTopups, TopupList } from "./TopupList.jsx";
+import { TopupList } from "./TopupList.jsx";
 
 export default function Pots() {
   const { db, create, update, remove, visible, reload } = useData();
@@ -25,10 +25,10 @@ export default function Pots() {
   const owners = useOwnerOptions();
   const pots = visible(db.pots);
   const total = sum(pots.map((p) => potBalance(db.pot_entries, p.id)));
-  const pending = pendingTopups(db, pots);
+  const pending = pendingTopups(db.pot_entries, pots);
 
   const savePot = async ({ opening, ...form }) => {
-    const v = privateValues({ ...form, held_in: form.held_in || null, rate: form.rate === "" ? null : Number(form.rate) });
+    const v = privateValues({ ...form, held_in: form.held_in || null, start_date: form.start_date || null, rate: form.rate === "" ? null : Number(form.rate) });
     if (ed.editing.id) return update("pots", ed.editing.id, v);
     await create("pots", { ...v, opening });
     await reload(); // picks up the starting balance saved with it
@@ -49,7 +49,7 @@ export default function Pots() {
         <div className="flex flex-col gap-6">
           <div className="stat-row grid grid-cols-2 lg:grid-cols-3 gap-6">
             <Stat label="Total in pots" value={money(total)} />
-            <Stat label="Going in each month" value={money(sum(pots, "monthly"))} />
+            <Stat label="Going in each month" value={money(sum(pots.filter((p) => !startsLater(p)), "monthly"))} />
             <Stat label="Top-ups to confirm" value={pending.length ? String(pending.length) : "None"} hint={pending.length ? "Tick them off once the money has moved" : "All moved this month"} />
           </div>
           {(() => {
@@ -92,6 +92,8 @@ export default function Pots() {
             <Field label={`Monthly amount (${currencySymbol()})`} name="monthly" type="number" min="0" defaultValue={ed.editing.own_monthly ?? ed.editing.monthly}
               hint={ed.editing.monthly_from_budget ? `This month's budget puts in ${money(ed.editing.monthly)}, which is used instead` : "Or pick this pot on a Savings line in the budget"} />
           </div>
+          <Field label="Start adding from (optional)" name="start_date" type="date" defaultValue={ed.editing.start_date || ""}
+            hint="You won't be asked to move money into it before then, unless that month's budget has a line for it" />
           <Field label="Interest rate (% a year)" name="rate" type="number" min="0" step="0.01" defaultValue={ed.editing.rate ?? ""}
             hint="For an instant-access or savings pot, e.g. 4.5. Used to work out when you'll reach the goal" />
           {!ed.editing.id && <Field label={`Already in it (${currencySymbol()})`} name="opening" type="number" min="0" defaultValue={0} />}

@@ -3,7 +3,7 @@ import { ChartLine, TrashBin } from "@gravity-ui/icons";
 import { Button, Card, Input, Label, Modal, ProgressBar, toast } from "@heroui/react";
 import { dateLabel, isoDate } from "../../../shared/dates.js";
 import { currencySymbol, money, sum } from "../../../shared/format.js";
-import { eta, monthsTo, runningSeries } from "../../../shared/pots.js";
+import { eta, monthsTo, runningSeries, startsLater, startWait } from "../../../shared/pots.js";
 import { TrendChart } from "../../components/charts/TrendChart.jsx";
 import { Field } from "../../components/fields.jsx";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
@@ -64,7 +64,7 @@ function PotHistory({ pot, onClose }) {
 
 // "Adding £200/month from the budget · 4.5% interest · "
 function Adding({ pot }) {
-  const bits = [pot.monthly > 0 && `Adding ${money(pot.monthly)}/month${pot.monthly_from_budget ? " from the budget" : ""}`, pot.rate > 0 && `${pot.rate}% interest`].filter(Boolean);
+  const bits = [pot.monthly > 0 && `Adding ${money(pot.monthly)}/month${pot.monthly_from_budget ? " from the budget" : startsLater(pot) ? ` from ${dateLabel(pot.start_date)}` : ""}`, pot.rate > 0 && `${pot.rate}% interest`].filter(Boolean);
   return bits.length ? `${bits.join(" · ")} · ` : "";
 }
 
@@ -135,7 +135,7 @@ export function PotCard({ pot, onEdit, onMoney }) {
             </ProgressBar>
             <p className="text-sm text-muted">
               <Adding pot={pot} />
-              <span className="text-foreground">{eta(monthsTo(balance, pot.target, pot.monthly, pot.rate))}</span>
+              <span className="text-foreground">{eta(monthsTo(balance, pot.target, pot.monthly, pot.rate, startWait(pot)))}</span>
             </p>
           </div>
         ) : (

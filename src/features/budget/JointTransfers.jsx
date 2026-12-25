@@ -3,6 +3,7 @@ import { money, sum } from "../../../shared/format.js";
 import { jointSplit } from "../../../shared/split.js";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { Dot } from "../../components/Mark.jsx";
+import { MovedButton } from "../../components/MovedButton.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
 import { currentSplit, SPLIT_MODES, splitBase, SplitPreview } from "./SplitPreview.jsx";
@@ -59,11 +60,13 @@ export function JointTransfers({ monthKey: key, plan, editable = false }) {
                   <Dot color={ownerColor(k)} />
                   <span className="truncate">{people[k]} <span className="font-medium tabular-nums">{money(g[k])}</span></span>
                 </span>
-                <button role="checkbox" aria-checked={!!g.moved[k]} aria-label={`${people[k]} has moved the money into ${g.name}`}
-                  onClick={() => toggle(g, k)}
-                  className="flex items-center gap-2 text-sm text-muted hover:text-foreground rounded-md px-2 py-1 -mr-2 hover:bg-default transition-colors focus-visible:outline-2 focus-visible:outline-focus">
-                  <Tick done={!!g.moved[k]} />{g.moved[k] ? "Moved" : "Not yet"}
-                </button>
+                {!g.moved[k] ? <MovedButton what={`${people[k]} into ${g.name}`} onPress={() => toggle(g, k)} /> : (
+                  <button role="checkbox" aria-checked aria-label={`${people[k]} has moved the money into ${g.name}`} title="Press to undo"
+                    onClick={() => toggle(g, k)}
+                    className="flex items-center gap-2 min-h-8 text-sm text-muted hover:text-foreground rounded-md px-2 -mr-2 hover:bg-default transition-colors focus-visible:outline-2 focus-visible:outline-focus">
+                    <Tick done />Moved
+                  </button>
+                )}
               </li>
             ))}
           </ul>

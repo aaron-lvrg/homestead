@@ -14,7 +14,7 @@ import { accountPaydown, payoff } from "../shared/debts.js";
 import { aisleOf, AISLES, readShop, shoppingList, shopSummary } from "../shared/food.js";
 import { region, setRegion, sum } from "../shared/format.js";
 import { monthKey, periodRange, setPayday } from "../shared/paydays.js";
-import { goalStatus, monthsTo, potBalance } from "../shared/pots.js";
+import { goalStatus, monthsTo, potBalance, startWait } from "../shared/pots.js";
 import { dayScore, streak, tickSet, weekCount } from "../shared/routine.js";
 import { shareWeight } from "../shared/split.js";
 
@@ -140,9 +140,9 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     const { db: d } = await load();
     return visibleFor(owner)(d.pots).map((p) => {
       if (p.locked) return { id: p.id, owner: p.owner, private: true, locked: true };
-      const balance = potBalance(d.pot_entries, p.id), months = p.target > 0 ? monthsTo(balance, p.target, p.monthly, p.rate) : null;
+      const balance = potBalance(d.pot_entries, p.id), months = p.target > 0 ? monthsTo(balance, p.target, p.monthly, p.rate, startWait(p)) : null;
       return { id: p.id, name: p.name, owner: p.owner, balance: r2(balance), target: r2(p.target),
-        monthly: r2(p.monthly), monthly_from_budget: !!p.monthly_from_budget, interest_rate: p.rate ?? null, held_in_account: p.held_in ?? null,
+        monthly: r2(p.monthly), monthly_from_budget: !!p.monthly_from_budget, start_date: p.start_date ?? null, interest_rate: p.rate ?? null, held_in_account: p.held_in ?? null,
         still_needed: p.target > 0 ? r2(Math.max(0, p.target - balance)) : null, progress: p.target > 0 ? r2(balance / p.target) : null, months_to_target: months === Infinity ? null : months, private: p.private };
     });
   }
@@ -230,7 +230,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     const { db: d } = await load();
     return d.goals.map((g) => {
       const pot = d.pots.find((p) => p.id === g.pot_id && !p.locked), saved = pot ? potBalance(d.pot_entries, pot.id) : 0;
-      const s = goalStatus(g, saved, pot?.monthly ?? 0, isoDate(), pot?.rate), state = !pot && ["behind", "on-track"].includes(s.state) ? "no-pot" : s.state;
+      const s = goalStatus(g, saved, pot?.monthly ?? 0, isoDate(), pot?.rate, pot ? startWait(pot) : 0), state = !pot && ["behind", "on-track"].includes(s.state) ? "no-pot" : s.state;
       return { name: g.name, category: g.category, target: r2(g.target), target_date: g.target_date ?? null, status: GOAL_STATE[state], ...(pot && { savings_pot: pot.name, saved: r2(saved), still_needed: r2(Math.max(0, g.target - saved)), saving_a_month: r2(pot.monthly) }),
         ...(s.needMonthly != null && { needed_a_month: r2(s.needMonthly), months_left: s.monthsLeft }), notes: g.notes || null };
     });
@@ -308,7 +308,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
       description: "Net worth now and its history by date, both ways. now/history: savings and investments minus credit cards, leaving out pensions, property, vehicles, loans and mortgages. net_worth_change_this_year and full_net_worth_change_this_year have the change since 1 January, or since the first figure if that's later. full_net_worth/full_history: everything owned minus everything owed (can be negative), with full_net_worth_parts adding up to it. Also every account's latest balance; debts are flagged, and their balance is what's owed as a positive number." },
     { name: "get_upcoming_bills", run: upcomingBills, inputSchema: obj({ days: { type: "number", description: "How far ahead, default 30" }, ...ownerArg }),
       description: "Bills and subscriptions due in the next N days, plus what all active bills cost per month on average." },
-    { name: "get_pots", run: pots, inputSchema: obj(ownerArg), description: "Savings pots (holiday, car, emergency fund and so on) with balance, target, still_needed to reach it, monthly top-up (and whether the budget sets it), interest rate (% a year), progress (0-1) and months to reach the target." },
+    { name: "get_pots", run: pots, inputSchema: obj(ownerArg), description: "Savings pots (holiday, car, emergency fund and so on) with balance, target, still_needed to reach it, monthly top-up (and whether the budget sets it), start_date (no top-ups before it, unless the budget sets one), interest rate (% a year), progress (0-1) and months to reach the target." },
     { name: "get_debts", run: debts, inputSchema: obj({ extra: { type: "number", description: "An extra amount paid each month on top of the usual payment, to see how much sooner each debt clears" }, ...ownerArg }),
       description: "Loans, mortgages and credit cards: what's owed, the monthly payment, when each will be cleared and the interest still to pay. Use extra for \"what if we paid X more a month\": it goes on each debt separately. cleared is null when the payment is missing or doesn't cover the interest." },
     { name: "check_affordable", run: afford, inputSchema: obj({ amount: { type: "number", description: "What it costs" }, ...ownerArg }, ["amount"]),
