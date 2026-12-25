@@ -52,7 +52,7 @@ test("bills every 2 months in payday-to-payday budgets, with shares", () => {
     assert.deepEqual(["2027-01", "2027-02", "2027-03", "2027-04", "2027-05"].map((k) => out(k)), [0, 20, 0, 20, 0]);
     assert.deepEqual(["2027-02", "2027-03", "2027-04"].map((k) => out(k, "a") + out(k, "b")), [20, 0, 20]);
     // paydays move, so one period can hold two payments of a monthly bill and the next none
-    setPayday({ type: "last-friday" }); // 26 Feb - 25 Mar, then 26 Mar - 29 Apr
+    setPayday({ type: "last-friday" }); // 26 Feb - 24 Mar (Good Friday is the 26th), then 25 Mar - 29 Apr
     assert.deepEqual(dueDatesInMonth({ start_date: "2027-01-28", frequency: "monthly" }, "2027-04"), ["2027-03-28", "2027-04-28"]);
     assert.deepEqual(dueDatesInMonth({ start_date: "2027-01-28", frequency: "every-2-months" }, "2027-04"), ["2027-03-28"]);
     assert.deepEqual(dueDatesInMonth({ start_date: "2027-01-28", frequency: "every-2-months" }, "2027-05"), []);

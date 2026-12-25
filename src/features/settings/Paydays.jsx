@@ -51,7 +51,7 @@ export function Paydays() {
         })}
         <p className="text-xs text-muted">
           {isCalendarMonths() ? "Using calendar months."
-            : `This month's budget runs ${periodLabel(monthKey())}. Last working day skips weekends and bank holidays.`}
+            : `This month's budget runs ${periodLabel(monthKey())}. Last working day and last Friday move back for bank holidays.`}
         </p>
       </div>
     </Group>

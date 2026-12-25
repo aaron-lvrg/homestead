@@ -130,7 +130,7 @@ The phone notification helper (`/sw.js`) and the app's static files load without
 
 ### Currency and region
 
-**Settings → General → Currency and region** sets the currency and the number and date format. **UK extras** (ISA/LISA/pension allowances, the April tax year in Insights, England & Wales bank holidays for "last working day" paydays) are on by default, and you can switch them off.
+**Settings → General → Currency and region** sets the currency and the number and date format. **UK extras** (ISA/LISA/pension allowances, the April tax year in Insights, England & Wales bank holidays for "last working day" and "last Friday" paydays) are on by default, and you can switch them off.
 
 ## Updating
 

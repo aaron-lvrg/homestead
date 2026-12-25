@@ -26,3 +26,15 @@ test("payday months", () => {
   setPayday(null);
   assert.equal(isCalendarMonths(), true);
 });
+
+test("a last Friday that's a bank holiday is paid the working day before", () => {
+  const friday = (ym) => paydayFor({ type: "last-friday" }, ym);
+  assert.equal(friday("2026-12"), "2026-12-24"); // Christmas Day
+  assert.equal(friday("2027-03"), "2027-03-25"); // Good Friday
+  assert.equal(friday("2027-01"), "2027-01-29");
+  assert.equal(paydayFor({ type: "last-working" }, "2024-03"), "2024-03-28"); // Good Friday was the 29th
+  setPayday({ a: { type: "last-friday" }, b: { type: "last-working" } });
+  assert.deepEqual(periodRange("2026-12"), { start: "2026-11-27", end: "2026-12-23" });
+  assert.equal(periodKeyFor("2026-12-24"), "2027-01"); // money moved that day is January's
+  setPayday(null);
+});
