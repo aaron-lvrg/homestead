@@ -9,7 +9,7 @@ import { useData } from "../../data.jsx";
 import { currentSplit, SPLIT_MODES, splitBase, SplitPreview } from "./SplitPreview.jsx";
 
 // Uses everyone's rows, whoever is picked in "Showing": the split is about both of you.
-export function JointTransfers({ monthKey: key, plan, editable = false }) {
+export function JointTransfers({ monthKey: key, plan, editable = false, who }) {
   const { db, people, ownerColor, setSetting, update, create } = useData();
   // For a pot you each pay into, picking a split rewrites your two contribution lines to it, same total.
   const applySplit = async (g, mode) => {
@@ -36,6 +36,24 @@ export function JointTransfers({ monthKey: key, plan, editable = false }) {
     [g.name]: mode,
   });
   const toggle = (g, k) => setSetting(`joint-${key}`, { ...plan.movedAll, [g.name]: { ...g.moved, [k]: !g.moved[k] } });
+  const moved = (g, k) => (
+    <button role="checkbox" aria-checked aria-label={`${people[k]} has moved the money into ${g.name}`} title="Press to undo"
+      onClick={() => toggle(g, k)}
+      className="flex items-center gap-2 min-h-8 text-sm text-muted hover:text-foreground rounded-md px-2 -mr-2 hover:bg-default transition-colors focus-visible:outline-2 focus-visible:outline-focus">
+      <Tick done />Moved
+    </button>
+  );
+  if (who) return (
+    <ul className="flex flex-col gap-2">
+      {plan.groups.filter((g) => g[who] > 0).map((g) => (
+        <li key={g.name} className="flex items-center justify-between gap-3">
+          <span className="text-sm flex items-center gap-2 min-w-0"><Dot color={ownerColor(who)} />
+            <span className="min-w-0"><span className="font-medium tabular-nums">{money(g[who])}</span> into {g.name}</span></span>
+          {g.moved[who] ? moved(g, who) : <MovedButton what={`${people[who]} into ${g.name}`} onPress={() => toggle(g, who)} />}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className="flex flex-col gap-6">
       {plan.groups.map((g) => (
@@ -60,13 +78,7 @@ export function JointTransfers({ monthKey: key, plan, editable = false }) {
                   <Dot color={ownerColor(k)} />
                   <span className="truncate">{people[k]} <span className="font-medium tabular-nums">{money(g[k])}</span></span>
                 </span>
-                {!g.moved[k] ? <MovedButton what={`${people[k]} into ${g.name}`} onPress={() => toggle(g, k)} /> : (
-                  <button role="checkbox" aria-checked aria-label={`${people[k]} has moved the money into ${g.name}`} title="Press to undo"
-                    onClick={() => toggle(g, k)}
-                    className="flex items-center gap-2 min-h-8 text-sm text-muted hover:text-foreground rounded-md px-2 -mr-2 hover:bg-default transition-colors focus-visible:outline-2 focus-visible:outline-focus">
-                    <Tick done />Moved
-                  </button>
-                )}
+                {g.moved[k] ? moved(g, k) : <MovedButton what={`${people[k]} into ${g.name}`} onPress={() => toggle(g, k)} />}
               </li>
             ))}
           </ul>

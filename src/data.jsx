@@ -8,6 +8,7 @@ import { colorHex } from "../shared/colors.js";
 import { setCheckinDay } from "../shared/dates.js";
 import { setRegion } from "../shared/format.js";
 import { byOrder } from "../shared/order.js";
+import { personNamed } from "../shared/people.js";
 import { monthKey, setPayday } from "../shared/paydays.js";
 import { SIGNED_OUT } from "./features/signin/Login.jsx";
 
@@ -51,6 +52,14 @@ export function DataProvider({ children }) {
   const [error, setError] = useState(null);
   const [unlocked, setUnlocked] = useState({});
   const [owner, setOwnerState] = useState(() => { const o = readLocal("owner-filter", "all"); return o === "a" || o === "b" ? o : "all"; });
+
+  // Whose device this is: chosen in Settings → Reminders, else the person whose name is on the sign-in. "" = not known
+  const [device, setDevice] = useState(() => readLocal("this-phone", ""));
+  const [signedIn, setSignedIn] = useState("");
+  useEffect(() => {
+    const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : null));
+    get("/api/auth-config").then((cfg) => (cfg?.enabled && !cfg.proxy ? get("/api/auth/get-session") : null)).then((s) => setSignedIn(s?.user?.name ?? "")).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -147,6 +156,8 @@ export function DataProvider({ children }) {
   setCheckinDay(setting("reminders", {}).checkinDay);
   const ownerName = (o) => (o === "a" ? people.a : o === "b" ? people.b : "Joint");
   const ownerColor = (o) => (o === "a" ? colorHex(people.aColor, "#5b7fa6") : o === "b" ? colorHex(people.bColor, "#c8553d") : "var(--color-muted)");
+  const me = device === "a" || device === "b" ? device : personNamed(signedIn, people);
+  const setMe = (o) => { setDevice(o); writeLocal("this-phone", o); };
   const setOwner = (o) => { setOwnerState(o); writeLocal("owner-filter", o); };
   // Owner filter: "all" shows everything; a person sees their own rows plus joint ones.
   const visible = (rows) => (owner === "all" ? rows : rows.filter((r) => r.owner === owner || (owner !== "joint" && r.owner === "joint")));
@@ -165,7 +176,7 @@ export function DataProvider({ children }) {
   const view = useMemo(() => db && { ...db, pots: planPots(db, monthKey()), accounts: [...db.accounts].sort(byOrder) }, [db]);
   return (
     <Ctx.Provider value={{ db: view, error, clearError: () => setError(null), reload: load, ...api,
-      setting, people, ownerName, ownerColor, owner, setOwner, visible, unlocked, unlock, lockAll, lockItem }}>
+      setting, people, ownerName, ownerColor, owner, setOwner, me, setMe, visible, unlocked, unlock, lockAll, lockItem }}>
       {children}
     </Ctx.Provider>
   );

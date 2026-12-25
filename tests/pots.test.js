@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { planPots } from "../shared/budget.js";
+import { personNamed } from "../shared/people.js";
 import { eta, goalStatus, monthsTo, pendingTopups, potBalance, potPace, runningSeries, startsLater, startWait } from "../shared/pots.js";
 
 test("goals and pots", () => {
@@ -28,7 +29,7 @@ test("pot pace", () => {
 });
 
 test("top-ups count what's already in, however it was added", () => {
-  const pots = [{ id: "holiday", monthly: 400 }], at = (rows) => pendingTopups(rows.map((r) => ({ pot_id: "holiday", date: "2026-12-05", ...r })), pots, "2026-12", "2026-12-20");
+  const pots = [{ id: "holiday", monthly: 400 }], at = (rows) => pendingTopups(rows.map((r) => ({ pot_id: "holiday", date: "2026-12-05", ...r })), pots, { key: "2026-12", today: "2026-12-20" });
   assert.equal(at([])[0].left, 400);
   assert.deepEqual(at([{ amount: 300, note: "Payday" }]).map((p) => [p.moved, p.left]), [[300, 100]]);
   assert.deepEqual(at([{ amount: 300, note: "" }, { amount: 100, note: "Monthly top-up" }]), []);
@@ -40,7 +41,7 @@ test("top-ups count what's already in, however it was added", () => {
 
 test("a pot can start on a later day", () => {
   const pot = { id: "car", monthly: 100, start_date: "2027-01-29" };
-  const left = (p, key, today) => pendingTopups([], [p], key, today).length;
+  const left = (p, key, today) => pendingTopups([], [p], { key, today }).length;
   assert.equal(left(pot, "2027-01", "2027-01-28"), 0);
   assert.equal(left(pot, "2027-01", "2027-01-29"), 1);
   assert.equal(left({ ...pot, start_date: null }, "2026-12", "2026-12-25"), 1);
@@ -55,4 +56,32 @@ test("a pot can start on a later day", () => {
   assert.equal(monthsTo(0, 800, 100, 0, 3), 11);
   assert.equal(monthsTo(0, 1200, 100, 5, 3), 15);
   assert.equal(goalStatus({ target: 1200, target_date: "2027-12-15" }, 0, 100, "2026-12-15", 0, 3).state, "behind");
+});
+
+test("each person is only asked for their own part of a pot", () => {
+  const db = { pots: [{ id: "holiday", owner: "joint", monthly: 683 }, { id: "a-car", owner: "a", monthly: 100 }, { id: "gifts", owner: "joint", monthly: 50 }],
+    budget_lines: [{ month: "2027-01", pot_id: "holiday", owner: "a", planned: 300 }, { month: "2027-01", pot_id: "holiday", owner: "b", planned: 100 }] };
+  const pots = planPots(db, "2027-01");
+  const left = (who, rows = []) => Object.fromEntries(pendingTopups(rows.map((r) => ({ date: "2027-01-05", ...r })), pots, { who, key: "2027-01", today: "2027-01-05" }).map((p) => [p.id, p.left]));
+  assert.deepEqual(left(), { holiday: 400, "a-car": 100, gifts: 50 });
+  assert.deepEqual(left("a"), { holiday: 300, "a-car": 100, gifts: 50 });
+  assert.deepEqual(left("b"), { holiday: 100, gifts: 50 });
+  const paid = [{ pot_id: "holiday", amount: 300, paid_by: "a" }, { pot_id: "a-car", amount: 100, paid_by: "a" }, { pot_id: "gifts", amount: 50, paid_by: "a" }];
+  assert.deepEqual(left("a", paid), {});
+  assert.deepEqual(left("b", paid), { holiday: 100 });
+  // nobody's name on it: neither is asked for more than the pot is short
+  assert.equal(left("a", [{ pot_id: "holiday", amount: 300 }]).holiday, 100);
+  assert.equal(left("b", [{ pot_id: "holiday", amount: 400 }]).holiday, undefined);
+  assert.equal(left("b", [{ pot_id: "holiday", amount: 350, paid_by: "a" }]).holiday, 50); // the other one put in extra
+});
+
+test("whose sign-in is it", () => {
+  const people = { a: "Sam", b: "Alex" };
+  assert.equal(personNamed("sam", people), "a");
+  assert.equal(personNamed("Alex Taylor", people), "b");
+  assert.equal(personNamed("Samantha", people), "");
+  assert.equal(personNamed("", people), "");
+  assert.equal(personNamed(undefined, people), "");
+  assert.equal(personNamed("Sam", { a: "Sam", b: "Sam" }), "");
+  assert.equal(personNamed("Sam", { a: "", b: "Alex" }), "");
 });

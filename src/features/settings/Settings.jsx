@@ -19,15 +19,15 @@ import { Paydays } from "./Paydays.jsx";
 import { Region } from "./Region.jsx";
 import { Restore } from "./Restore.jsx";
 import { BackupStatus, useSystem, VersionStatus } from "./system.jsx";
-import { readMe, ThisPhone } from "./ThisPhone.jsx";
+import { ThisPhone } from "./ThisPhone.jsx";
 
 export default function Settings() {
-  const { people, setting, setSetting } = useData();
+  const { people, me, setting, setSetting } = useData();
   const split = setting("split", { needs: 50, wants: 30, savings: 20 });
   const rem = setting("reminders", {});
   const { system, refresh } = useSystem();
   const setRem = (patch) => setSetting("reminders", { ...rem, ...patch });
-  const [whose, setWhose] = useState(() => (readMe() === "b" ? "b" : "a")); // starts on whoever this phone belongs to
+  const [whose, setWhose] = useState(me || "a"); // starts on whoever this device belongs to
   const remind = (kind) => ({ checked: wantsReminder(rem, whose, kind), onChange: (on) => setRem({ [whose]: { ...rem[whose], [kind]: on } }) });
   const [testResult, setTestResult] = useState(null);
   const sendNtfyTest = async () => {

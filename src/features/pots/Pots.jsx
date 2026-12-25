@@ -19,13 +19,14 @@ import { PotCard, UpdatePot } from "./PotCard.jsx";
 import { TopupList } from "./TopupList.jsx";
 
 export default function Pots() {
-  const { db, create, update, remove, visible, reload } = useData();
+  const { db, create, update, remove, visible, reload, owner } = useData();
+  const who = owner === "all" ? undefined : owner;
   const ed = useEditor();
   const [moving, setMoving] = useState(null);
   const owners = useOwnerOptions();
   const pots = visible(db.pots);
   const total = sum(pots.map((p) => potBalance(db.pot_entries, p.id)));
-  const pending = pendingTopups(db.pot_entries, pots);
+  const pending = pendingTopups(db.pot_entries, pots, { who });
 
   const savePot = async ({ opening, ...form }) => {
     const v = privateValues({ ...form, held_in: form.held_in || null, start_date: form.start_date || null, rate: form.rate === "" ? null : Number(form.rate) });
@@ -67,7 +68,7 @@ export default function Pots() {
                 )}
                 {pending.length > 0 && (
                   <Section title="This month's top-ups" description="Tick each one off once you've moved the money in your bank">
-                    <TopupList pots={pending} />
+                    <TopupList pots={pending} who={who} />
                   </Section>
                 )}
               </div>

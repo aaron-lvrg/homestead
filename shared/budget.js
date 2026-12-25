@@ -116,6 +116,7 @@ export function planPots(db, key) {
   const lines = db.budget_lines.filter((l) => l.month === key && l.pot_id);
   return db.pots.map((p) => {
     const mine = lines.filter((l) => l.pot_id === p.id);
-    return mine.length ? { ...p, own_monthly: p.monthly, monthly: sum(mine, "planned"), monthly_from_budget: true } : p;
+    const of = (o) => sum(mine.filter((l) => l.owner === o), "planned");
+    return mine.length ? { ...p, own_monthly: p.monthly, monthly: sum(mine, "planned"), monthly_from_budget: true, shares: { a: of("a"), b: of("b"), joint: of("joint") } } : p;
   });
 }

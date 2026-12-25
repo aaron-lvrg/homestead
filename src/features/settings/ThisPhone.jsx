@@ -6,10 +6,8 @@ import { Group } from "./Group.jsx";
 import { currentSub, pushSupported, sendTest, turnOff, turnOn } from "./push.js";
 
 // Notifications are per phone: each one says whose it is, so it only gets the reminders that person chose.
-export const readMe = () => { try { return localStorage.getItem("this-phone") || ""; } catch { return ""; } };
 export function ThisPhone() {
-  const { people } = useData();
-  const [me, setMe] = useState(readMe);
+  const { people, me, setMe } = useData();
   const [on, setOn] = useState(null); // null = still checking
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -20,13 +18,16 @@ export function ThisPhone() {
   };
   const choose = (o) => {
     setMe(o);
-    try { localStorage.setItem("this-phone", o); } catch { /* private mode */ }
     if (on) run(() => turnOn(o), `Now sending ${people[o]}'s reminders here`);
   };
   const ios = /iphone|ipad/i.test(navigator.userAgent) && !window.matchMedia("(display-mode: standalone)").matches;
 
   return (
-    <Group title="Notifications on this phone" description="Reminders arrive like any other app notification">
+    <Group title="This device" description="Whose it is, and whether reminders arrive on it like any other app notification">
+      <div className="flex flex-col gap-2 pb-4">
+        <FilterTabs label="Whose device this is" value={me} onChange={choose} options={["a", "b"].map((o) => [o, `${people[o]}'s`])} />
+        <p className="text-xs text-muted">Today greets you by name and only asks you to move your own money</p>
+      </div>
       {!pushSupported() ? (
         <p className="text-sm text-muted">
           {ios ? "On iPhone, add this app to your Home Screen (Share → Add to Home Screen), open it from there, then come back here."
@@ -34,9 +35,6 @@ export function ThisPhone() {
         </p>
       ) : (
         <div className="flex flex-col gap-4 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterTabs label="Whose phone this is" value={me} onChange={choose} options={["a", "b"].map((o) => [o, `${people[o]}'s phone`])} />
-          </div>
           <div className="flex flex-wrap items-center gap-3">
             {on ? (<>
               <span className="text-success">On</span>
@@ -48,7 +46,7 @@ export function ThisPhone() {
                 Turn on notifications
               </Button>
             )}
-            {!me && <span className="text-xs text-muted">Choose whose phone this is first</span>}
+            {!me && <span className="text-xs text-muted">Choose whose device this is first</span>}
           </div>
           {msg && <p className={msg.ok ? "text-success" : "text-danger"}>{msg.text}</p>}
         </div>

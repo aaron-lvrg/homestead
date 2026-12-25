@@ -9,7 +9,7 @@ import { weeklyPots } from "../../../shared/budget.js";
 import { addMonths, checkinDayName, dateLabel, daysBetween, isoDate, monthLabel } from "../../../shared/dates.js";
 import { money, sum } from "../../../shared/format.js";
 import { monthKey, periodRange } from "../../../shared/paydays.js";
-import { pendingTopups, startsLater } from "../../../shared/pots.js";
+import { pendingTopups, startsLater, topupFor } from "../../../shared/pots.js";
 import { streak, tickSet } from "../../../shared/routine.js";
 import { jointPlan } from "../../../shared/split.js";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
@@ -135,7 +135,9 @@ function OpenableTask({ title, summary, open, onToggle, children }) {
 // `tabs`: on wide screens, show the money jobs or your own to-dos, one at a time.
 // Both stay in the layout, one on top of the other, so the card is as tall as the longer one and nothing moves when you switch.
 export function MonthTodo({ tabs }) {
-  const { db, visible, setting, people } = useData();
+  const { db, visible, setting, people, owner, me } = useData();
+  // moving money is each person's own job: whoever is picked at the top, else whoever this device belongs to. Not known = both of you
+  const who = owner !== "all" ? owner : me || undefined;
   const startMonth = useStartMonth();
   const [openTitle, setOpenTitle] = useState(null); // null = the first one
   const [tab, setTab] = useState("money");
@@ -144,11 +146,10 @@ export function MonthTodo({ tabs }) {
   const key = monthKey();
   const prevKey = addMonths(key, -1);
   const today = isoDate();
-  const pots = visible(db.pots);
   const balances = useBalanceCheck();
   const lines = visible(db.budget_lines);
   const hasMonth = db.budget_months.some((m) => m.id === key);
-  const pending = pendingTopups(db.pot_entries, pots);
+  const pending = pendingTopups(db.pot_entries, db.pots, { who });
   const prevExists = db.budget_months.some((m) => m.id === prevKey);
   const prevMissing = lines.filter((l) => l.month === prevKey && l.grp !== "income" && !l.weekly && l.actual == null).length;
   const thisMissing = lines.filter((l) => l.month === key && l.grp !== "income" && !l.weekly && l.actual == null).length;
@@ -159,6 +160,9 @@ export function MonthTodo({ tabs }) {
   const jointWho = ["a", "b"].filter((o) => joint.groups.some((g) => g[o] > 0))
     .map((o) => `${people[o]} ${joint.groups.every((g) => !g[o] || g.moved[o]) ? "done" : "to do"}`).join(" · ");
 
+  const places = joint.groups.filter((g) => !who || g[who] > 0), toMove = who ? sum(places, who) : joint.costs;
+  const jointDone = who ? places.every((g) => g.moved[who]) : joint.allMoved;
+
   // [show?, done?, title, body, one-line summary]
   const tasks = [
     ...leftovers.items.map((item) => [true, false, `${money(item.left)} left in ${item.name} from ${monthLabel(leftovers.prev, true)}`,
@@ -167,12 +171,12 @@ export function MonthTodo({ tabs }) {
       <Button key="b" size="sm" variant="secondary" className="self-start" onPress={() => startMonth(key)}>
         Start {monthLabel(key, true)} {prevExists ? `(copy ${monthLabel(prevKey, true)})` : ""}
       </Button>, prevExists ? `Starts as a copy of ${monthLabel(prevKey, true)}` : "Start from scratch"],
-    [hasMonth && joint.costs > 0, joint.allMoved, joint.groups.length > 1 ? `Move money for shared costs (${money(joint.costs)})` : `Move ${money(joint.costs)} into ${joint.groups[0]?.name}`,
-      <JointTransfers key="j" monthKey={key} plan={joint} />, jointWho],
+    [hasMonth && toMove > 0, jointDone, places.length > 1 ? `Move money for shared costs (${money(toMove)})` : `Move ${money(toMove)} into ${places[0]?.name}`,
+      <JointTransfers key="j" monthKey={key} plan={joint} who={who} />, who ? "Your part" : jointWho],
     [hasWeekly || billsToCheck > 0, checkedInThisWeek(setting) && !billsToCheck, `${checkinDayName()} check-in: go through this week's spending and bills`, <>
       {billsToCheck > 0 && <p className="text-sm text-muted">{billsToCheck} bill{billsToCheck === 1 ? "" : "s"} to tick off</p>}
       <Go to="/checkin">Open check-in</Go></>, billsToCheck > 0 ? `${billsToCheck} bill${billsToCheck === 1 ? "" : "s"} to tick off` : "Log this week's spends"],
-    [pots.some((p) => p.monthly > 0 && !startsLater(p)), !pending.length, "Move money into your pots", <TopupList key="t" pots={pending} />,
+    [db.pots.some((p) => topupFor(p, who) > 0 && !startsLater(p)), !pending.length, "Move money into your pots", <TopupList key="t" pots={pending} who={who} />,
       `${pending.length} pot${pending.length === 1 ? "" : "s"} · ${money(sum(pending, "left"), 0)}`],
     [balances.items.length > 0 && !balances.dismissed, !balances.pending, "Check every balance", <>
       <p className="text-sm text-muted">{balances.pending} of {balances.items.length} accounts and pots not checked this month</p>

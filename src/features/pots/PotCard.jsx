@@ -5,7 +5,7 @@ import { dateLabel, isoDate } from "../../../shared/dates.js";
 import { currencySymbol, money, sum } from "../../../shared/format.js";
 import { eta, monthsTo, runningSeries, startsLater, startWait } from "../../../shared/pots.js";
 import { TrendChart } from "../../components/charts/TrendChart.jsx";
-import { Field } from "../../components/fields.jsx";
+import { Field, SelectField } from "../../components/fields.jsx";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { FormModal } from "../../components/FormModal.jsx";
 import { Dot } from "../../components/Mark.jsx";
@@ -71,7 +71,7 @@ function Adding({ pot }) {
 // Update a pot: type what the bank shows and it works out the change (interest, a top-up, a withdrawal).
 // Or switch to adding / taking out an amount.
 export function UpdatePot({ pot, balance, onClose }) {
-  const { create } = useData();
+  const { create, me, people } = useData();
   const [mode, setMode] = useState("balance"); // balance | in | out
   const [value, setValue] = useState("");
   const id = useId();
@@ -80,7 +80,7 @@ export function UpdatePot({ pot, balance, onClose }) {
   const save = async (v) => {
     if (!change || Math.abs(change) < 0.005) { if (mode === "balance") toast("No change: that's what's already in it"); return; }
     const note = v.note?.trim() || (mode === "balance" ? (change > 0 ? "Balance went up" : "Balance went down") : "");
-    await create("pot_entries", { pot_id: pot.id, date: v.date, note, amount: Math.round(change * 100) / 100 });
+    await create("pot_entries", { pot_id: pot.id, date: v.date, note, amount: Math.round(change * 100) / 100, paid_by: v.paid_by || (pot.owner === "joint" || mode !== "in" ? null : pot.owner) });
   };
   return (
     <FormModal isOpen onClose={onClose} title={`Update ${pot.name}`} submitLabel="Save" onSubmit={save}>
@@ -95,6 +95,8 @@ export function UpdatePot({ pot, balance, onClose }) {
             ? <> · <span className={change > 0 ? "text-success" : "text-foreground"}>{change > 0 ? "+" : "−"}{money(Math.abs(change))}</span> · now {money(balance + change)}</> : ""}
         </span>
       </div>
+      {mode === "in" && pot.owner === "joint" && <SelectField label="Who put it in" name="paid_by" defaultValue={me || ""}
+        options={[{ id: "a", label: people.a }, { id: "b", label: people.b }, { id: "", label: "Both of you, or neither" }]} />}
       <Field label="Date" name="date" type="date" required defaultValue={isoDate()} />
       <Field label="Note (optional)" name="note" placeholder={mode === "balance" ? "e.g. Interest" : mode === "in" ? "e.g. Birthday money" : "e.g. Flights"} />
     </FormModal>

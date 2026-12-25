@@ -35,11 +35,21 @@ export const TOPUP_NOTE = "Monthly top-up";
 // Money in that isn't this month's saving: what a new pot started with, interest, a corrected balance, last month's leftovers.
 const NOT_A_TOPUP = /^(starting balance$|balance went up$|interest\b|left over from )/i;
 
-// Pots still waiting for this month's money. Each has `moved` (already put in, however it was added) and `left`.
-export function pendingTopups(entries, pots, key = monthKey(), today = isoDate()) {
-  return pots.filter((p) => p.monthly > 0 && !startsLater(p, today)).map((p) => {
-    const moved = sum(entries.filter((e) => e.pot_id === p.id && e.amount > 0 && inPeriod(e.date, key) && !NOT_A_TOPUP.test(e.note?.trim() ?? "")), "amount");
-    return { ...p, moved, left: Math.round((p.monthly - moved) * 100) / 100 };
+// What one person puts in a month: their own budget lines and any joint ones, or all of a pot that's theirs or joint. No `who` = both of you.
+export function topupFor(pot, who) {
+  if (!who) return pot.monthly;
+  if (pot.shares) return pot.shares[who] + pot.shares.joint;
+  return pot.owner === who || pot.owner === "joint" ? pot.monthly : 0;
+}
+
+// Pots still waiting for this month's money, from both of you or just `who`. Each has `due`, `moved` (already put in, however it was
+// added) and `left`. A person is never asked for more than the pot is short, so money nobody's name is on still counts.
+export function pendingTopups(entries, pots, { who, key = monthKey(), today = isoDate() } = {}) {
+  return pots.filter((p) => topupFor(p, who) > 0 && !startsLater(p, today)).map((p) => {
+    const topups = entries.filter((e) => e.pot_id === p.id && e.amount > 0 && inPeriod(e.date, key) && !NOT_A_TOPUP.test(e.note?.trim() ?? ""));
+    const due = topupFor(p, who), short = p.monthly - sum(topups, "amount");
+    const left = Math.round(Math.min(who ? due - sum(topups.filter((e) => e.paid_by === who), "amount") : short, short) * 100) / 100;
+    return { ...p, due, left, moved: Math.round((due - left) * 100) / 100 };
   }).filter((p) => p.left > 0);
 }
 

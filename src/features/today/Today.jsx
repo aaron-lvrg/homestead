@@ -66,13 +66,12 @@ export default function Today() {
   const [saved, setShown] = useRemembered("today-parts", {});
   const shown = { ...Object.fromEntries(PARTS.map(([k]) => [k, true])), ...saved }; // a part added later starts shown
   const [customising, setCustomising] = useState(false);
-  const { owner, people } = useData();
+  const { owner, people, me } = useData();
   const today = isoDate();
   const [date, setDate] = useState(today);
-  // "Everyone": both of you, with this phone's owner first (set in Settings → Notifications on this phone)
-  const me = (() => { try { return localStorage.getItem("this-phone"); } catch { return null; } })();
+  // "Everyone": both of you, with this device's owner first
   const who = owner !== "all" ? [owner] : me === "b" ? ["b", "a"] : ["a", "b"];
-  // say hello by name when we know whose screen this is: the person picked at the top, else this phone's owner
+  // say hello by name when we know whose screen this is: the person picked at the top, else this device's owner
   const name = people[owner !== "all" ? owner : me];
   const isToday = date === today;
   const wide = useMedia("(min-width: 80rem)"); // Tailwind's xl

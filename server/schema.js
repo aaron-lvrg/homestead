@@ -64,6 +64,7 @@ ALTER TABLE pots ADD COLUMN IF NOT EXISTS private boolean NOT NULL DEFAULT false
 ALTER TABLE lists ADD COLUMN IF NOT EXISTS secret text; -- scrypt hash of the item's password; never sent to the browser
 ALTER TABLE pots ADD COLUMN IF NOT EXISTS secret text;
 ALTER TABLE pots ADD COLUMN IF NOT EXISTS start_date date; -- no top-ups asked for before this day; null = straight away
+ALTER TABLE pot_entries ADD COLUMN IF NOT EXISTS paid_by text; -- a | b: who moved it, so each of you sees only your own part still to do; null = not known
 CREATE TABLE IF NOT EXISTS meals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL DEFAULT '', ingredients text NOT NULL DEFAULT '',
   always boolean NOT NULL DEFAULT false, created_at timestamptz DEFAULT now()); -- always = staples bought every week
