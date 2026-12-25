@@ -1,5 +1,6 @@
 import { addMonths, dateLabel, isoDate } from "../../../shared/dates.js";
-import { isCalendarMonths, monthKey, paydayFor, periodLabel } from "../../../shared/paydays.js";
+import { DEFAULT_DAY, isCalendarMonths, monthKey, paydayFor, periodLabel } from "../../../shared/paydays.js";
+import { REGION } from "../../../shared/format.js";
 import { CommitInput } from "../../components/fields.jsx";
 import { useData } from "../../data.jsx";
 import { Group } from "./Group.jsx";
@@ -24,7 +25,7 @@ export function Paydays() {
             <div key={k} className="flex flex-wrap items-end gap-3">
               <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium">{people[k]} is paid</span>
-                <select value={rule.type} onChange={(e) => set({ type: e.target.value })}
+                <select value={rule.type} onChange={(e) => set({ type: e.target.value, ...(e.target.value === "day" && { day: rule.day ?? DEFAULT_DAY }) })}
                   className="picker">
                   <option value="none">Not set</option>
                   <option value="last-working">On the last working day</option>
@@ -35,12 +36,12 @@ export function Paydays() {
               {rule.type === "day" && (<>
                 <label className="flex flex-col gap-1 text-sm w-24">
                   <span className="font-medium">Day</span>
-                  <CommitInput label={`${people[k]} payday`} type="number" value={rule.day ?? 25}
+                  <CommitInput label={`${people[k]} payday`} type="number" value={rule.day ?? DEFAULT_DAY}
                     onCommit={(v) => set({ day: Math.min(28, Math.max(1, Math.round(v || 1))) })} />
                 </label>
                 <label className="flex items-center gap-2 text-sm h-10">
                   <input type="checkbox" role="switch" checked={!!rule.weekend} className="toggle" onChange={(e) => set({ weekend: e.target.checked })} />
-                  Earlier if it's a weekend
+                  Earlier if it's a weekend{REGION.uk && " or bank holiday"}
                 </label>
               </>)}
               {rule.type !== "none" && (

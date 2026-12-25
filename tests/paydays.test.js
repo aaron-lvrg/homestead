@@ -38,3 +38,16 @@ test("a last Friday that's a bank holiday is paid the working day before", () =>
   assert.equal(periodKeyFor("2026-12-24"), "2027-01"); // money moved that day is January's
   setPayday(null);
 });
+
+test("paid on a set date", () => {
+  const on = (rule, ym) => paydayFor({ type: "day", ...rule }, ym);
+  assert.equal(on({}, "2027-01"), "2027-01-25"); // just picked, no day typed yet: the 25 that the box shows
+  assert.equal(on({ day: 25 }, "2026-12"), "2026-12-25");
+  assert.equal(on({ day: 25, weekend: true }, "2026-12"), "2026-12-24"); // Christmas Day
+  assert.equal(on({ day: 28, weekend: true }, "2026-12"), "2026-12-24"); // Boxing Day is a Saturday, so Monday 28th is a holiday
+  assert.equal(on({ day: 1, weekend: true }, "2027-01"), "2026-12-31"); // New Year's Day
+  assert.equal(on({ day: 3, weekend: true }, "2027-05"), "2027-04-30"); // early May bank holiday
+  setPayday({ a: { type: "day", weekend: true }, b: { type: "last-working" } });
+  assert.equal(monthKey(new Date(2026, 11, 25)), "2027-01");
+  setPayday(null);
+});

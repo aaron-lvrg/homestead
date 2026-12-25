@@ -32,7 +32,7 @@ export function Region() {
           </label>
         </div>
         <p className="text-xs text-muted tabular-nums">Looks like {money(1234.5)} · {dateLabel(isoDate())}</p>
-        <Toggle label="UK extras" hint={'ISA, Lifetime ISA and pension allowances, the April tax year in Insights, and England & Wales bank holidays for "last working day" and "last Friday" paydays'}
+        <Toggle label="UK extras" hint={'ISA, Lifetime ISA and pension allowances, the April tax year in Insights, and England & Wales bank holidays for paydays'}
           checked={reg.uk} onChange={(uk) => set({ uk })} />
       </div>
     </Group>

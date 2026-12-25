@@ -3,6 +3,7 @@ import { REGION } from "./format.js";
 
 // Paydays are per person: { a: rule, b: rule }, rule = { type: "day", day, weekend } | { type: "last-working" } | { type: "last-friday" }.
 // The budget month starts on whichever payday comes first. No rules = calendar months.
+export const DEFAULT_DAY = 25; // "a set date" before anyone has typed one
 // held at module level (DataProvider and the server set it from settings) instead of threading it through every call
 let RULES = [];
 export function setPayday(p) {
@@ -18,13 +19,16 @@ function easter(y) {
   return isoDate(new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1, 12));
 }
 
-// England & Wales bank holidays that can land at a month end: Easter, last Monday of May and of August, plus Christmas.
+// England & Wales bank holidays: New Year, Easter, first and last Monday of May, last of August, Christmas. One-off ones aren't known.
 function isBankHoliday(iso) {
   if (!REGION.uk) return false; // only England & Wales known; elsewhere "last working day" just skips weekends
   const md = iso.slice(5);
   if (md === "12-25" || md === "12-26") return true;
   const sunday = easter(Number(iso.slice(0, 4)));
   if (iso === shiftDays(sunday, -2) || iso === shiftDays(sunday, 1)) return true;
+  if (weekday(iso) === 1 && md >= "05-01" && md <= "05-07") return true;
+  // New Year's Day on a weekend moves to the Monday
+  if (md === "01-01" || (weekday(iso) === 1 && (md === "01-02" || md === "01-03"))) return true;
   if ((md.startsWith("05-") || md.startsWith("08-")) && weekday(iso) === 1 && shiftDays(iso, 7).slice(5, 7) !== md.slice(0, 2)) return true;
   // Boxing Day / Christmas falling on a weekend move to the following Monday/Tuesday
   if (md === "12-27" || md === "12-28") { const xmas = `${iso.slice(0, 4)}-12-25`; return weekday(xmas) === 6 || weekday(xmas) === 0 || weekday(`${iso.slice(0, 4)}-12-26`) === 6; }
@@ -36,8 +40,8 @@ function ruleDate(rule, ym) {
   if (rule.type === "last-working") { let d = lastDayOfMonth(ym); while (!isWorkingDay(d)) d = shiftDays(d, -1); return d; }
   if (rule.type === "last-friday") { let d = lastDayOfMonth(ym); while (weekday(d) !== 5) d = shiftDays(d, -1); while (!isWorkingDay(d)) d = shiftDays(d, -1); return d; } // Christmas Day or Good Friday: paid the day before
   const [y, m] = ym.split("-").map(Number);
-  let d = isoDate(new Date(y, m - 1, Math.min(28, Math.max(1, Math.round(Number(rule.day)) || 1)), 12));
-  if (rule.weekend) while (weekday(d) === 0 || weekday(d) === 6) d = shiftDays(d, -1);
+  let d = isoDate(new Date(y, m - 1, Math.min(28, Math.max(1, Math.round(Number(rule.day)) || DEFAULT_DAY)), 12));
+  if (rule.weekend) while (!isWorkingDay(d)) d = shiftDays(d, -1);
   return d;
 }
 // The first payday that lands in calendar month `ym` (can be the end of the previous month if moved back for a weekend).

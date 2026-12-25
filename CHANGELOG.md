@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Fixes**
+- Paid **On a set date** uses the 25th it shows straight away. Before, it counted as the 1st until you changed the day. **Earlier if it's a weekend** now covers bank holidays too.
+
 ## 1.2.1 - 2026-12-25
 
 **Fixes**
