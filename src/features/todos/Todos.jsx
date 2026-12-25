@@ -7,7 +7,7 @@ import { Field, SelectField } from "../../components/fields.jsx";
 import { FormModal, useEditor } from "../../components/FormModal.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { OwnerChip, useOwnerOptions } from "../../components/people.jsx";
-import { Empty } from "../../components/Section.jsx";
+import { CaughtUp, Empty } from "../../components/Section.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
 import { useGlide } from "../../hooks/useGlide.js";
@@ -163,13 +163,18 @@ export function useTodosDue() {
 export function TodosDue({ tabs, className = "" }) {
   const { update } = useData();
   const { open, due } = useTodosDue();
+  const later = open.length - due.length;
   return (
     <div className={`flex flex-col gap-1 border-t border-separator pt-5 mt-1 ${className}`}>
-      <h3 className="text-sm text-muted flex justify-between">
-        <span><span className={tabs ? "xl:hidden" : ""}>Your to-dos</span>{tabs && <span className="hidden xl:inline">Due soon</span>}{open.length > due.length ? ` · ${open.length - due.length} more later` : ""}</span>
-        <Link to="/todos" className="hover:text-foreground">All to-dos</Link>
+      <h3 className={`text-sm text-muted flex justify-between ${tabs && !due.length ? "xl:hidden" : ""}`}>
+        <span><span className={tabs ? "xl:hidden" : ""}>Your to-dos</span>{tabs && <span className="hidden xl:inline">Due soon</span>}{due.length > 0 && later > 0 ? ` · ${later} more later` : ""}</span>
+        {due.length > 0 && <Link to="/todos" className="hover:text-foreground">All to-dos</Link>}
       </h3>
-      {due.length === 0 ? <p className="text-sm text-muted py-2">{open.length ? "Nothing due this week" : "Nothing to do"}</p> : (
+      {due.length === 0 ? (
+        <CaughtUp title={later ? "Nothing due this week" : "Nothing to do"} action={<Link to="/todos" className="button button--secondary">Go to To-dos</Link>}>
+          {later ? `${later} more for later` : "Give a to-do a date and it shows here when it's due."}
+        </CaughtUp>
+      ) : (
         <ul className="flex flex-col">
           {due.map((t) => (
             <li key={t.id} className="flex items-center gap-3 py-3 border-b border-separator last:border-0 last:pb-0">

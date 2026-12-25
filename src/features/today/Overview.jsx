@@ -15,7 +15,7 @@ import { jointPlan } from "../../../shared/split.js";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { InfoTip } from "../../components/InfoTip.jsx";
 import { Reveal } from "../../components/Reveal.jsx";
-import { Section } from "../../components/Section.jsx";
+import { CaughtUp, Section } from "../../components/Section.jsx";
 import { Stat } from "../../components/Stat.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
@@ -201,10 +201,10 @@ export function MonthTodo({ tabs }) {
         ["money", "This month's money", open.length],
         ["mine", <>Your to-dos{mine.overdue > 0 && <span className="ml-1.5 text-danger">{mine.overdue} overdue</span>}</>, mine.overdue ? null : mine.due.length],
       ]} /></div>}
-      <div className={`flex flex-col gap-4 ${tabs ? "xl:grid xl:items-start xl:*:[grid-area:1/1]" : ""}`}>
+      <div className={`flex-1 flex flex-col gap-4 ${tabs ? "xl:grid xl:*:[grid-area:1/1]" : ""}`}>
       <div className={`flex flex-col gap-4 min-w-0 ${tabs && tab !== "money" ? "xl:invisible xl:opacity-0" : ""}`}>
       <h3 className={`text-sm text-muted -mb-2 ${tabs ? "xl:hidden" : ""}`}>This month's money</h3>
-      {open.length === 0 ? <p className="text-sm text-muted flex items-center gap-2"><Tick done className="size-5" />All done for now</p> : (
+      {open.length === 0 ? <CaughtUp title="All caught up">Nothing to move or check right now. New jobs show up here when they're due.</CaughtUp> : (
         <ul className="flex flex-col">
           {open.map(([, , title, body, summary], i) => {
             const isOpen = openTitle === null ? i === 0 : openTitle === title;

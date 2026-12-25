@@ -5,6 +5,7 @@
 **Changes**
 - Today only asks you to move your own money into the joint account and pots, not both people's. It knows you by the name on your sign-in, or whose device you say it is in **Settings → Reminders**. Pick someone under **Showing** to see theirs.
 - Putting money into a joint pot remembers who put it in.
+- When you're all caught up, To do on Today says so in the middle of the card instead of in one small line.
 
 **Fixes**
 - Paid **On a set date** uses the 25th it shows straight away. Before, it counted as the 1st until you changed the day. **Earlier if it's a weekend** now covers bank holidays too.

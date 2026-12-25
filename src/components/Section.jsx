@@ -1,5 +1,6 @@
 import { Card } from "@heroui/react";
 import { InfoTip } from "./InfoTip.jsx";
+import { Tick } from "./Tick.jsx";
 
 export function Section({ title, description, meta, action, children, className = "" }) {
   return (
@@ -26,6 +27,18 @@ export function Empty({ title, children, action }) {
       <p className="font-medium">{title}</p>
       {children && <p className="text-sm text-muted max-w-md">{children}</p>}
       {action && <div className="mt-2">{action}</div>}
+    </div>
+  );
+}
+
+// Everything here is done. For use inside a card, so it has no border; it sits in the middle of whatever room there is.
+export function CaughtUp({ title, children, action }) {
+  return (
+    <div className="flex-1 py-4 xl:py-10 text-center flex flex-col items-center justify-center gap-1">
+      <Tick done className="size-7 mb-1" />
+      <p className="font-medium">{title}</p>
+      {children && <p className="text-sm text-muted max-w-xs text-balance">{children}</p>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }
