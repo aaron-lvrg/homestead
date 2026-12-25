@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-25
+
 **Money**
 - Savings pots can have a **Start adding from** date. Until then they stay off the to-do list, unless that month's budget has a line for them.
 - Top-ups to confirm count what you've already put in, however you added it, and only ask for the rest.
