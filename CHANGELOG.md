@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.1 - 2026-12-25
+
 **Fixes**
 - Being paid on the last Friday moves back to the working day before when that Friday is Christmas Day or Good Friday, so money you move that day counts towards the right month. Last working day knows about Easter too.
 
