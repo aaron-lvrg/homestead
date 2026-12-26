@@ -26,6 +26,8 @@ services:
       AUTH_PROXY_HEADER: ${AUTH_PROXY_HEADER:-}
       UPDATE_CHECK: ${UPDATE_CHECK:-true} # looks on GitHub once a day for a newer version
       UPDATE_URL: ${UPDATE_URL:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}        # turns on /metrics for Prometheus
+      METRICS: ${METRICS:-}                    # open = /metrics without a token, only for a private network
       AI_URL: ${AI_URL:-}                      # your own AI model for the Ask page. Or set it in Settings -> Data
       AI_MODEL: ${AI_MODEL:-}
       AI_KEY: ${AI_KEY:-}

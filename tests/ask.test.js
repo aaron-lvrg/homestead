@@ -5,6 +5,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { askApi, calculate, cleanArgs, modelAddress, settleOwner, shrink, staysHome, withoutThinking } from "../server/ask.js";
+import { metricsText } from "../server/metrics.js";
 import { hideFigures } from "../src/features/ask/figures.js";
 
 const servers = [];
@@ -133,6 +134,28 @@ test("asks for no thinking out loud, and copes with a server that doesn't know t
   assert.equal((await t.chat("hi")).at(-2).text, "I can't change that");
   assert.equal((await t.chat("hi")).at(-2).text, "I can't change that");
   assert.deepEqual(t.seen.map((x) => x.body.reasoning_effort), ["none", undefined, undefined]); // remembered the second time
+});
+
+test("counts tokens only when metrics are on, and copes with a server that can't", async () => {
+  const used = async () => Object.fromEntries([...(await metricsText({ db: { query: async () => { throw new Error("none"); } }, version: "1" })).matchAll(/ask_tokens_total\{type="(\w+)"\} (\d+)/g)].map((m) => [m[1], Number(m[2])]));
+  const usage = (n) => `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: n, completion_tokens: 5 } })}\n\n`;
+  const counted = (res) => { res.writeHead(200, { "content-type": "text/event-stream" }); res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "I can't change that" } }] })}\n\n`); res.end(`${usage(60)}${usage(100)}data: [DONE]\n\n`); };
+  const env = { METRICS_TOKEN: "x" }, before = await used();
+  const t = await setup([counted], { env });
+  await t.chat("hi");
+  assert.deepEqual(await used(), { input: before.input + 100, output: before.output + 5 }); // a running total isn't added up
+  assert.deepEqual(t.seen[0].body.stream_options, { include_usage: true });
+
+  const off = await setup([counted]);
+  await off.chat("hi");
+  assert.equal("stream_options" in off.seen[0].body, false);
+
+  const picky = (res, body) => ("stream_options" in body ? send(res, 400, { error: { message: "Unknown parameter: stream_options" } }) : sse(res, [{ content: "I can't change that" }]));
+  const old = await setup([picky], { env });
+  assert.equal((await old.chat("hi")).at(-2).text, "I can't change that");
+  await old.chat("hi");
+  assert.deepEqual(old.seen.slice(-2).map((x) => x.body.reasoning_effort), ["none", "none"]); // still asks for no thinking
+  assert.equal(old.seen.length, 4); // three tries the first time, one after that
 });
 
 test("pressing Stop stops the model too, however long it has been quiet", async () => {

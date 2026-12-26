@@ -7,6 +7,9 @@
 - Putting money into a joint pot remembers who put it in.
 - When you're all caught up, To do on Today says so in the middle of the card instead of in one small line.
 
+**Self-hosting**
+- `GET /metrics` for Prometheus: the last good backup, backups and notifications that failed, Ask's token use, the database and the version. Off until you set `METRICS_TOKEN`, and it never includes your money. `docs/metrics.md` lists them all, with alerts to copy.
+
 **Fixes**
 - Paid **On a set date** uses the 25th it shows straight away. Before, it counted as the 1st until you changed the day. **Earlier if it's a weekend** now covers bank holidays too.
 

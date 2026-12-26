@@ -41,7 +41,7 @@ If something looks wrong or could be better, please open an issue.
 - [What it does](#what-it-does)
 - [Quick start](#quick-start)
 - [Configuration](#configuration): [signing in](#signing-in), [currency and region](#currency-and-region)
-- [Updating](#updating) and [health check](#health-check)
+- [Updating](#updating), [health check](#health-check) and [metrics](#metrics)
 - [API and AI assistants](#api-and-ai-assistants)
 - [Ask: your own AI model](#ask-your-own-ai-model)
 - [Reverse proxy](#reverse-proxy) and [phone notifications](#phone-notifications-need-https)
@@ -107,6 +107,8 @@ Everything is set with environment variables (put them in `.env` next to the com
 | `AUTH_PROXY_HEADER` | | Trust a forward-auth header instead, e.g. `Remote-User`. **Only** if the app can't be reached except through that proxy |
 | `UPDATE_CHECK` | `true` | `false` = never look for a newer version |
 | `UPDATE_URL` | GitHub releases | Look somewhere else: an address that returns `{"version": "1.2.0", "url": "https://..."}` |
+| `METRICS_TOKEN` | | Turns on [`/metrics`](#metrics) for Prometheus, for whoever sends this token. Make one with `openssl rand -hex 32` |
+| `METRICS` | | `open` = `/metrics` without a token. Only for a private network |
 | `AI_URL` / `AI_MODEL` / `AI_KEY` | | The model for the [Ask](#ask-your-own-ai-model) page, instead of setting it in Settings |
 
 The backup container has its own, listed under [Backups](#backups-restore-and-moving-data-in).
@@ -146,6 +148,12 @@ Today says when a newer version is out, and **Settings → Data** shows which on
 ## Health check
 
 `GET /api/health` returns `{"ok":true}` when the app can reach its database (503 if not). It doesn't need sign-in and shows no data, so it's safe for Uptime Kuma, Coolify or Docker. The image has a Docker `HEALTHCHECK` built in.
+
+## Metrics
+
+`GET /metrics` tells Prometheus when the last good backup ran, how many backups and notifications failed, how many tokens Ask has used, and how the database is doing. It's off until you set `METRICS_TOKEN`, and it never includes amounts, names or anything else from your budget.
+
+**[Setup, every metric and example alerts](docs/metrics.md)**
 
 ## API and AI assistants
 

@@ -141,6 +141,7 @@ async function work() {
       const wanted = asked && (!status?.lastTry || new Date(asked) > new Date(status.lastTry));
       if (wanted || backupDue(status, cfg, now)) {
         const result = { ...status, ...(await runBackup(cfg, now)), seen: new Date().toISOString() };
+        result.failures = (status?.failures ?? 0) + (result.error ? 1 : 0); // for /metrics
         await save(result);
         console.log(result.error ? `backup FAILED: ${result.error}` : `backup ok: ${result.size} bytes`);
       } else if (!status?.seen || now - new Date(status.seen) > 5 * 60e3) await save({ ...status, seen: now.toISOString() }); // lets the app know someone's here

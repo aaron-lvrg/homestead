@@ -3,6 +3,7 @@
 // Set it up in Settings -> Data, or with AI_URL, AI_MODEL and AI_KEY. Chats aren't stored here: the browser keeps them (features/ask/chats.js).
 import { isoDate } from "../shared/dates.js";
 import { region } from "../shared/format.js";
+import { countTokens, metricsOn } from "./metrics.js";
 
 const ROUNDS = 8;            // how many times it may go back for more before it has to answer
 const QUIET_MS = 5 * 60e3;   // a local model can take minutes to load, but not this long
@@ -126,7 +127,7 @@ async function readAnswer(res, onText, alive, signal) {
   signal.addEventListener("abort", cancel, { once: true });
   const read = async () => { const { done, value } = await body.read(); signal.throwIfAborted(); return done ? null : value; };
   const decoder = new TextDecoder();
-  let text = "";
+  let text = "", usage = null;
   const calls = [];
   const take = (m) => {
     if (!m) return;
@@ -145,7 +146,9 @@ async function readAnswer(res, onText, alive, signal) {
   if (!/event-stream/.test(res.headers.get("content-type") ?? "")) {
     let raw = "";
     for (let part; (part = await read());) raw += decoder.decode(part, { stream: true });
-    take(JSON.parse(raw).choices?.[0]?.message);
+    const whole = JSON.parse(raw);
+    usage = whole.usage;
+    take(whole.choices?.[0]?.message);
   } else {
     let left = "";
     const line = (l) => {
@@ -153,6 +156,7 @@ async function readAnswer(res, onText, alive, signal) {
       if (!data || data === "[DONE]") return;
       const chunk = JSON.parse(data);
       if (chunk.error) throw new Error(chunk.error.message || "The model stopped with an error");
+      usage = chunk.usage ?? usage; // comes last. Some servers send a running total, so only the final one counts
       take(chunk.choices?.[0]?.delta);
     };
     for (let part; (part = await read());) {
@@ -163,6 +167,7 @@ async function readAnswer(res, onText, alive, signal) {
     }
     line(left);
   }
+  countTokens(usage);
   return { text, calls: calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` })) };
 }
 
@@ -209,17 +214,19 @@ export function askApi({ getSetting, putSetting, dropSetting, tools, columns, se
   };
 
   // Thinking out loud first makes a home model several times slower, and these are lookups, not puzzles. Not every server knows
-  // the setting, so one that refuses is asked again without it, and remembered.
-  const noEffort = new Set();
+  // the setting, so one that refuses is asked again without it, and remembered. The same goes for counting tokens, for /metrics.
+  const effort = { reasoning_effort: "none" }, usage = { stream_options: { include_usage: true } };
+  const extras = metricsOn(env) ? [{ ...effort, ...usage }, usage, effort, {}] : [effort, {}];
+  const works = new Map();
   const complete = async (c, body, signal) => {
     const id = `${c.url} ${c.model}`;
-    if (!noEffort.has(id)) {
-      try { return await call(c, "/chat/completions", { ...body, reasoning_effort: "none" }, signal); }
-      catch (e) { if (e.status !== 400 && e.status !== 422) throw e; }
+    for (let i = works.get(id) ?? 0; ; i++) {
+      try {
+        const res = await call(c, "/chat/completions", { ...body, ...extras[i] }, signal);
+        works.set(id, i);
+        return res;
+      } catch (e) { if ((e.status !== 400 && e.status !== 422) || i === extras.length - 1) throw e; }
     }
-    const res = await call(c, "/chat/completions", body, signal);
-    noEffort.add(id);
-    return res;
   };
 
   // Ollama says how much the loaded model can hold. Too little and it silently forgets the question. Other servers don't have this address.

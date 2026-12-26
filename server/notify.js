@@ -1,13 +1,16 @@
 import webpush from "web-push";
 import { db, getSetting, putSetting } from "./db.js";
 import { headerText, worthRetrying } from "./guard.js";
+import { countFailure } from "./metrics.js";
 
 export async function ntfy(cfg, title, message, path = "/") {
   if (!/^https?:\/\/[^/]+\/[^/]+/.test(cfg?.url || "")) throw new Error("Set an ntfy topic address first, like https://ntfy.sh/your-topic");
   const headers = { Title: headerText(title), Tags: "moneybag" };
   if (/^https?:\/\//.test(cfg.appUrl || "")) headers.Click = cfg.appUrl.replace(/\/$/, "") + path;
-  const r = await fetch(cfg.url, { method: "POST", headers, body: message, signal: AbortSignal.timeout(10000) });
-  if (!r.ok) throw new Error(`ntfy replied ${r.status}`);
+  try {
+    const r = await fetch(cfg.url, { method: "POST", headers, body: message, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`ntfy replied ${r.status}`);
+  } catch (e) { countFailure("ntfy"); throw e; }
 }
 
 // Keys are made once and kept in settings. Needs the app on HTTPS, which phones require for notifications.
@@ -26,7 +29,7 @@ export async function push(subs, title, body, path = "/") {
       sent++;
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) await db.query("DELETE FROM push_subs WHERE endpoint = $1", [s.endpoint]); // phone unsubscribed
-      else console.error("push:", e.statusCode ?? "", e.body || e.message);
+      else { countFailure("push"); console.error("push:", e.statusCode ?? "", e.body || e.message); }
       if (worthRetrying(e.statusCode)) retry = e;
     }
   }
