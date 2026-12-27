@@ -7,6 +7,8 @@ import { PersonTabs } from "../components/people.jsx";
 import { AddUpButton, PickTotal, stopAdding } from "../components/PickTotal.jsx";
 import { UnlockHost } from "../components/privacy.jsx";
 import { useData } from "../data.jsx";
+import { DEMO } from "../demo/demo.js";
+import { DemoBar } from "../demo/DemoBar.jsx";
 import Activity from "../features/activity/Activity.jsx";
 import { AskPanel } from "../features/ask/Ask.jsx";
 import { ListDetail } from "../features/lists/ListDetail.jsx";
@@ -111,7 +113,7 @@ export function Shell() {
             <Button isIconOnly size="sm" variant="ghost" aria-label="Dismiss" onPress={clearError}><Xmark className="size-4" /></Button>
           </div>
         )}
-        {db && setting("demo") && <DemoBanner />}
+        {DEMO ? <DemoBar /> : db && setting("demo") && <DemoBanner />}
         {!db ? (
           <div className="flex justify-center py-24">{!error && <Spinner />}</div>
         ) : (

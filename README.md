@@ -293,7 +293,15 @@ node scripts/seed-demo.mjs http://localhost:3000  # demo data, only on a test in
 
 `npm run dev` runs Vite on its own port and proxies `/api` (see `vite.config.js`).
 
-How it's built: React 19 + Vite + [HeroUI v3](https://heroui.com) on the front end. `server/` is a plain `node:http` server with one generic REST endpoint per table (`/api/:table`, the app's own, unversioned; scripts should use `/api/v1` in `server/public-api.js`), and the schema is a list of idempotent `CREATE`/`ALTER` statements that run at startup, so upgrades need no migration step. All money and date logic is in `shared/`, used by both the pages and the API. In `src/`, each part of the app has its own folder in `features/`, built from the pieces in `components/` and `hooks/`.
+### The demo
+
+`npm run build:demo` puts a version that needs no server in `dist-demo`: plain files for any static host. Each visitor gets their own sample data, kept in their browser (`localStorage`), and **Reset demo** in the menu starts it again. So does two weeks away, because the sample data is made around today's date. Set the host to answer addresses it doesn't know, like `/budget`, with `index.html`.
+
+Reminders, backups, sign-in, private lists and pots, Ask and the API need a server, so they're left out. `src/demo/` answers what the app would ask the server, using the tables in `server/schema.js`.
+
+### How it's built
+
+React 19 + Vite + [HeroUI v3](https://heroui.com) on the front end. `server/` is a plain `node:http` server with one generic REST endpoint per table (`/api/:table`, the app's own, unversioned; scripts should use `/api/v1` in `server/public-api.js`), and the schema is a list of idempotent `CREATE`/`ALTER` statements that run at startup, so upgrades need no migration step. All money and date logic is in `shared/`, used by both the pages and the API. In `src/`, each part of the app has its own folder in `features/`, built from the pieces in `components/` and `hooks/`.
 
 ## Not done (yet)
 

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Input, Label, ListBox, Select } from "@heroui/react";
 import { PALETTE } from "../../shared/colors.js";
+import { Dot } from "./Mark.jsx";
 
 // Text/number input that saves on blur or Enter, not on every keystroke.
 // show: how to print the value while it isn't being typed in, e.g. "£2,850.00" for 2850.
@@ -27,6 +28,7 @@ export function CommitInput({ value, onCommit, type = "text", label, className =
   );
 }
 
+// options: [{ id, label, color }]. A color puts a dot before the label.
 export function Pick({ label, value, onChange, options, hideLabel, className = "", placeholder = "Choose…" }) {
   return (
     <Select className={className} aria-label={label} value={value ?? null} placeholder={placeholder}
@@ -36,7 +38,7 @@ export function Pick({ label, value, onChange, options, hideLabel, className = "
       <Select.Popover>
         <ListBox>
           {options.map((o) => (
-            <ListBox.Item key={o.id} id={o.id} textValue={o.label}>{o.label}<ListBox.ItemIndicator /></ListBox.Item>
+            <ListBox.Item key={o.id} id={o.id} textValue={o.label}>{o.color ? <span className="flex items-center gap-2 min-w-0"><Dot color={o.color} /><span className="truncate">{o.label}</span></span> : o.label}<ListBox.ItemIndicator /></ListBox.Item>
           ))}
         </ListBox>
       </Select.Popover>

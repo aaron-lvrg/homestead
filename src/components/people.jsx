@@ -4,9 +4,10 @@ import { useData } from "../data.jsx";
 import { FilterTabs } from "./FilterTabs.jsx";
 import { Dot } from "./Mark.jsx";
 
+// With everyone's money showing, each gets their colour, to tell whose is whose at a glance
 export function useOwnerOptions() {
-  const { people } = useData();
-  return [{ id: "joint", label: "Joint" }, { id: "a", label: people.a }, { id: "b", label: people.b }];
+  const { people, owner, ownerColor } = useData();
+  return [["joint", "Joint"], ["a", people.a], ["b", people.b]].map(([id, label]) => ({ id, label, color: owner === "all" ? ownerColor(id) : undefined }));
 }
 
 export function OwnerChip({ owner }) {

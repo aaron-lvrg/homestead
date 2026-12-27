@@ -9,6 +9,7 @@ import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { SettingRow, Toggle } from "../../components/SettingRow.jsx";
 import { useData } from "../../data.jsx";
+import { DEMO } from "../../demo/demo.js";
 import { Account } from "./Account.jsx";
 import { AiModel } from "./AiModel.jsx";
 import { ApiKeys, Mcp } from "./ApiKeys.jsx";
@@ -173,4 +174,5 @@ export default function Settings() {
   );
 }
 
-const TABS = [["general", "General"], ["reminders", "Reminders", "Alerts"], ["appearance", "Appearance", "Look"], ["data", "Data"], ["api", "API"]];
+const TABS = [["general", "General"], ["reminders", "Reminders", "Alerts"], ["appearance", "Appearance", "Look"], ["data", "Data"], ["api", "API"]]
+  .filter(([id]) => !DEMO || id === "general" || id === "appearance"); // the rest need a server

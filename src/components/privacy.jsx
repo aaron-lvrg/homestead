@@ -3,6 +3,7 @@ import { Lock } from "@gravity-ui/icons";
 import { Button, Card, Input, Modal } from "@heroui/react";
 import { money0 } from "../../shared/format.js";
 import { useData } from "../data.jsx";
+import { DEMO } from "../demo/demo.js";
 import { Dot } from "./Mark.jsx";
 import { Amount } from "./Stat.jsx";
 
@@ -74,6 +75,7 @@ export function LockedCard({ item, kind = "list", className = "" }) {
 export function PrivateField({ editing }) {
   const id = useId();
   const [on, setOn] = useState(!!editing.private);
+  if (DEMO) return null; // the password is checked by the server
   return (
     <div className="flex flex-col gap-2 rounded-md bg-default px-3 py-2.5">
       <label htmlFor={id} className="flex items-start gap-3 text-sm">

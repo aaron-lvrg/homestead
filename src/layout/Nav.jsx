@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ChevronDown, LayoutSideContentLeft, Moon, Sun } from "@gravity-ui/icons";
+import { ArrowRotateLeft, ChevronDown, LayoutSideContentLeft, Moon, Sun } from "@gravity-ui/icons";
 import { Button } from "@heroui/react";
+import { confirmDelete } from "../components/ConfirmHost.jsx";
 import { Mark, StatusMark } from "../components/Mark.jsx";
 import { PersonTabs } from "../components/people.jsx";
 import { Reveal } from "../components/Reveal.jsx";
 import { useData } from "../data.jsx";
+import { DEMO, resetDemo } from "../demo/demo.js";
 import { useSystem, versionStatus } from "../features/settings/system.jsx";
 import { setLook, useLook } from "../hooks/useLook.js";
 import { GROUPS, NAV } from "./menu.js";
@@ -33,6 +35,10 @@ export function Nav({ collapsed = false, onToggle, expanded = false }) {
   );
   const versionLink = "press rounded-2xl hover:bg-default hover:text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-focus";
   const row = "press flex items-center rounded-2xl text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus";
+
+  const askReset = async () => {
+    if (await confirmDelete("Reset the demo?", "Everything you've changed goes, and the sample data starts again.", "Reset")) resetDemo();
+  };
 
   return (
     <div className="flex flex-col gap-6 h-full">
@@ -91,6 +97,11 @@ export function Nav({ collapsed = false, onToggle, expanded = false }) {
       </nav>
 
       <div className={`mt-auto flex flex-col gap-1 ${expanded ? "sticky bottom-0 sidebar-tint border-t border-separator pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]" : ""}`}>
+        {DEMO && (
+          <Button variant="secondary" isIconOnly={collapsed} aria-label="Reset demo" className={collapsed ? "self-center mb-1" : "w-full mb-2"} onPress={askReset}>
+            <ArrowRotateLeft className="size-4" />{!collapsed && "Reset demo"}
+          </Button>
+        )}
         <div className={`flex gap-1 ${collapsed ? "flex-col items-center" : "items-center [&>a]:flex-1"}`}>
           {navItem(NAV.find((n) => n.to === "/settings"))}
           <Button variant="ghost" size="sm" isIconOnly className="text-muted shrink-0" aria-label={dark ? "Light mode" : "Dark mode"}

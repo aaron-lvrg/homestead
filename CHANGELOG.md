@@ -4,6 +4,7 @@
 
 **Changes**
 - Today only asks you to move your own money into the joint account and pots, not both people's. It knows you by the name on your sign-in, or whose device you say it is in **Settings → Reminders**. Pick someone under **Showing** to see theirs.
+- With **Everyone** showing, each name on Monthly budget has that person's colour beside it.
 - Joint lines can be set to **Transfer separately**, in the ⋯ menu on Monthly budget. For money you keep apart inside the joint account, like food: Today then shows how much of your transfer is for bills and how much is for food.
 - The payday reminder comes on your own payday and says how much to move, and where. Before, you both got the same one when the budget month started.
 - Putting money into a joint pot remembers who put it in.
