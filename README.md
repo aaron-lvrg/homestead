@@ -67,7 +67,7 @@ If something looks wrong or could be better, please open an issue.
 - **Today**: an at-a-glance row (bills due this week, left to spend, net worth, routine streak), then both of your daily routines, your to-dos and the month's money jobs, and recent activity. Choose which sections show.
 - **Ask**: chat about your money, meals, routine and to-dos with an AI model you choose, including one running at home. Off until you set it up. See [Ask](#ask-your-own-ai-model).
 - **Routine**: a daily baseline and weekly goals for each of you, with streaks.
-- **Reminders** as phone notifications (Web Push), with [ntfy](https://ntfy.sh) as an option: check-in day, payday, to-dos and bills that are due, an evening routine nudge, and backups that stop working. Each of you chooses which you get.
+- **Reminders** as phone notifications (Web Push), with [ntfy](https://ntfy.sh) as an option: check-in day, your own payday with what to move where, to-dos and bills that are due, an evening routine nudge, and backups that stop working. Each of you chooses which you get.
 - Built phone-first and installs as an app (PWA). Fonts are bundled, so your browser makes no requests to Google or anyone else. The server asks GitHub once a day for a newer version, which you can turn off (`UPDATE_CHECK=false`).
 
 Two people ("person 1" and "person 2", named in Settings) plus "joint" is built in. It works fine for one person too: just ignore the second.

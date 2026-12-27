@@ -6,6 +6,7 @@ import { Section } from "../../components/Section.jsx";
 import { Amount } from "../../components/Stat.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
+import { Breakdown } from "./Breakdown.jsx";
 import { SPLIT_MODES } from "./SplitPreview.jsx";
 
 export function JointPanel({ monthKey: key }) {
@@ -32,7 +33,8 @@ export function JointPanel({ monthKey: key }) {
         <span className="text-sm text-muted font-normal ml-2">a month</span></p>
       <ul className="flex flex-col">
         {["a", "b"].map((k) => (
-          <li key={k} className="flex items-center justify-between gap-3 py-2.5 border-b border-separator last:border-0">
+          <li key={k} className="flex flex-col gap-1 py-2.5 border-b border-separator last:border-0">
+            <div className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2 text-sm">
               <Dot color={ownerColor(k)} />{people[k]}
               <span className="font-medium tabular-nums">{money(g[k])}</span>
@@ -42,6 +44,8 @@ export function JointPanel({ monthKey: key }) {
               className="flex items-center gap-2 text-sm text-muted hover:text-foreground rounded-md px-2 py-1 -mr-2 hover:bg-default transition-colors focus-visible:outline-2 focus-visible:outline-focus">
               <Tick done={!!g.moved[k]} />{g.moved[k] ? "Paid in" : "Not yet"}
             </button>
+            </div>
+            <Breakdown g={g} who={k} />
           </li>
         ))}
       </ul>

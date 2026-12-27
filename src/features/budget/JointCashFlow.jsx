@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Area, AreaChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { monthBills, OUT } from "../../../shared/budget.js";
-import { addDays, addMonths, dateLabel } from "../../../shared/dates.js";
+import { addDays, dateLabel } from "../../../shared/dates.js";
 import { currencySymbol, money, region, sum } from "../../../shared/format.js";
-import { paydayFor, periodRange } from "../../../shared/paydays.js";
+import { paydayInPeriod, periodRange } from "../../../shared/paydays.js";
 import { DEFAULT_PAID_FROM, jointCashFlow, jointPlan } from "../../../shared/split.js";
 import { GlowDot, useResolvedColors } from "../../components/charts/parts.jsx";
 import { CommitInput } from "../../components/fields.jsx";
@@ -22,19 +22,11 @@ export function JointCashFlow({ monthKey: key }) {
   const g = plan.groups.find((x) => x.name === DEFAULT_PAID_FROM);
   if (!g || !g.total) return null;
   const { start, end } = periodRange(key);
-  // each person's payday inside this budget month (falls back to the first day)
-  const rules = setting("payday", {});
-  const payOf = (p) => {
-    const rule = rules.type || rules.day ? (p === "a" ? { type: "day", ...rules } : null) : rules[p];
-    if (!rule || rule.type === "none") return start;
-    for (const m of [addMonths(key, -1), key, addMonths(key, 1)]) { const d = paydayFor(rule, m); if (d >= start && d <= end) return d; }
-    return start;
-  };
   const buffer = Number(setting("joint-buffer", 0)) || 0;
   const inJoint = (l) => (l.paid_from?.trim() || DEFAULT_PAID_FROM) === DEFAULT_PAID_FROM;
   const lines = db.budget_lines.filter((l) => l.month === key && l.owner === "joint" && OUT.includes(l.grp) && inJoint(l));
   const moves = [
-    ...["a", "b"].filter((p) => g[p] > 0).map((p) => ({ date: payOf(p), amount: g[p], label: `${people[p]} pays in` })),
+    ...["a", "b"].filter((p) => g[p] > 0).map((p) => ({ date: paydayInPeriod(setting("payday", {}), p, key), amount: g[p], label: `${people[p]} pays in` })),
     ...monthBills(db, (rows) => rows.filter((b) => b.owner === "joint"), key).items
       .map(({ bill, date }) => ({ date, amount: -Number(bill.amount), label: bill.name || "Bill" })),
     ...lines.flatMap((l) => (l.weekly

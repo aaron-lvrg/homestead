@@ -163,6 +163,12 @@ export function MonthTodo({ tabs }) {
   const places = joint.groups.filter((g) => !who || g[who] > 0), toMove = who ? sum(places, who) : joint.costs;
   const jointDone = who ? places.every((g) => g.moved[who]) : joint.allMoved;
 
+  // One person, one place: what it's made of fits under the title, so it's there without opening anything
+  const parts = who && places.length === 1 ? places[0].parts.filter((p) => p[who] > 0) : [];
+  const made = parts.length > 0 && parts.map((p) => (
+    <span key={p.id} className="block mt-1 relative pl-3.5 before:absolute before:left-0 before:content-['•']"><span className="tabular-nums text-foreground">{money(p[who])}</span> for {p.name}</span>
+  ));
+
   // [show?, done?, title, body, one-line summary]
   const tasks = [
     ...leftovers.items.map((item) => [true, false, `${money(item.left)} left in ${item.name} from ${monthLabel(leftovers.prev, true)}`,
@@ -172,7 +178,7 @@ export function MonthTodo({ tabs }) {
         Start {monthLabel(key, true)} {prevExists ? `(copy ${monthLabel(prevKey, true)})` : ""}
       </Button>, prevExists ? `Starts as a copy of ${monthLabel(prevKey, true)}` : "Start from scratch"],
     [hasMonth && toMove > 0, jointDone, places.length > 1 ? `Move money for shared costs (${money(toMove)})` : `Move ${money(toMove)} into ${places[0]?.name}`,
-      <JointTransfers key="j" monthKey={key} plan={joint} who={who} />, who ? "Your part" : jointWho],
+      <JointTransfers key="j" monthKey={key} plan={joint} who={who} />, made || (who ? "Your part" : jointWho)],
     [hasWeekly || billsToCheck > 0, checkedInThisWeek(setting) && !billsToCheck, `${checkinDayName()} check-in: go through this week's spending and bills`, <>
       {billsToCheck > 0 && <p className="text-sm text-muted">{billsToCheck} bill{billsToCheck === 1 ? "" : "s"} to tick off</p>}
       <Go to="/checkin">Open check-in</Go></>, billsToCheck > 0 ? `${billsToCheck} bill${billsToCheck === 1 ? "" : "s"} to tick off` : "Log this week's spends"],

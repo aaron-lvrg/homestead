@@ -45,7 +45,7 @@ export function LeftoverActions({ item, prev, monthKeyNow: key }) {
       const same = db.budget_lines.find((x) => x.month === key && x.owner === l.owner && x.weekly
         && (l.paid_from?.trim() ? x.paid_from?.trim() === l.paid_from.trim() && x.name === l.name : x.name === l.name));
       if (same) await update("budget_lines", same.id, { planned: Math.round((Number(same.planned) + amount) * 100) / 100 });
-      else await create("budget_lines", { month: key, grp: l.grp, name: l.name, owner: l.owner, planned: amount, weekly: true, paid_from: l.paid_from });
+      else await create("budget_lines", { month: key, grp: l.grp, name: l.name, owner: l.owner, planned: amount, weekly: true, paid_from: l.paid_from, separate: l.separate });
     }
     await mark("rolled");
     toast.success(`${money(item.left)} rolled into ${monthLabel(key, true)}'s ${item.name}`);

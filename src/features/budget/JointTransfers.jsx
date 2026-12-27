@@ -6,6 +6,7 @@ import { Dot } from "../../components/Mark.jsx";
 import { MovedButton } from "../../components/MovedButton.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
+import { Breakdown } from "./Breakdown.jsx";
 import { currentSplit, SPLIT_MODES, splitBase, SplitPreview } from "./SplitPreview.jsx";
 
 // Uses everyone's rows, whoever is picked in "Showing": the split is about both of you.
@@ -43,13 +44,21 @@ export function JointTransfers({ monthKey: key, plan, editable = false, who }) {
       <Tick done />Moved
     </button>
   );
+  const mine = who ? plan.groups.filter((g) => g[who] > 0) : [];
+  if (mine.length === 1) { // the to-do's title already says how much and where
+    const [g] = mine;
+    return <div className="flex">{g.moved[who] ? moved(g, who) : <MovedButton what={`${people[who]} into ${g.name}`} onPress={() => toggle(g, who)} />}</div>;
+  }
   if (who) return (
     <ul className="flex flex-col gap-2">
-      {plan.groups.filter((g) => g[who] > 0).map((g) => (
-        <li key={g.name} className="flex items-center justify-between gap-3">
-          <span className="text-sm flex items-center gap-2 min-w-0"><Dot color={ownerColor(who)} />
-            <span className="min-w-0"><span className="font-medium tabular-nums">{money(g[who])}</span> into {g.name}</span></span>
-          {g.moved[who] ? moved(g, who) : <MovedButton what={`${people[who]} into ${g.name}`} onPress={() => toggle(g, who)} />}
+      {mine.map((g) => (
+        <li key={g.name} className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm flex items-center gap-2 min-w-0"><Dot color={ownerColor(who)} />
+              <span className="min-w-0"><span className="font-medium tabular-nums">{money(g[who])}</span> into {g.name}</span></span>
+            {g.moved[who] ? moved(g, who) : <MovedButton what={`${people[who]} into ${g.name}`} onPress={() => toggle(g, who)} />}
+          </div>
+          <Breakdown g={g} who={who} />
         </li>
       ))}
     </ul>
@@ -73,12 +82,15 @@ export function JointTransfers({ monthKey: key, plan, editable = false, who }) {
           )}
           <ul className="flex flex-col">
             {["a", "b"].filter((k) => g[k] > 0).map((k) => (
-              <li key={k} className="flex items-center justify-between gap-3 py-2 border-b border-separator last:border-0">
-                <span className="flex items-center gap-2 text-sm min-w-0">
-                  <Dot color={ownerColor(k)} />
-                  <span className="truncate">{people[k]} <span className="font-medium tabular-nums">{money(g[k])}</span></span>
-                </span>
-                {g.moved[k] ? moved(g, k) : <MovedButton what={`${people[k]} into ${g.name}`} onPress={() => toggle(g, k)} />}
+              <li key={k} className="flex flex-col gap-1 py-2 border-b border-separator last:border-0">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-sm min-w-0">
+                    <Dot color={ownerColor(k)} />
+                    <span className="truncate">{people[k]} <span className="font-medium tabular-nums">{money(g[k])}</span></span>
+                  </span>
+                  {g.moved[k] ? moved(g, k) : <MovedButton what={`${people[k]} into ${g.name}`} onPress={() => toggle(g, k)} />}
+                </div>
+                <Breakdown g={g} who={k} />
               </li>
             ))}
           </ul>

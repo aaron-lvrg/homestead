@@ -61,6 +61,13 @@ export function periodKeyFor(iso) {
 }
 export const isCalendarMonths = () => RULES.length === 0;
 export const paydayFor = (rule, ym) => ruleDate(rule, ym);
+// One person's payday inside budget month `key`, from the payday setting. The first day of the month if they haven't set one.
+export function paydayInPeriod(rules, who, key) {
+  const { start, end } = periodRange(key);
+  const rule = rules?.type || rules?.day ? (who === "a" ? { type: "day", ...rules } : null) : rules?.[who];
+  if (!rule || rule.type === "none") return start;
+  return [addMonths(key, -1), key, addMonths(key, 1)].map((m) => ruleDate(rule, m)).find((d) => d >= start && d <= end) ?? start;
+}
 export const periodLabel = (key) => {
   const { start, end } = periodRange(key);
   const f = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(REGION.locale, { day: "numeric", month: "short" });

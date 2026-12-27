@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkinDayName, checkinWeekStart, setCheckinDay } from "../shared/dates.js";
 import { weeksLeft } from "../shared/paydays.js";
-import { jointCashFlow, jointSplit } from "../shared/split.js";
+import { jointCashFlow, jointPlan, jointSplit } from "../shared/split.js";
 
 test("weekly spending and joint split", () => {
   assert.equal(weeksLeft("2026-11", "2026-11-15"), 3); // 16 days incl. today
@@ -19,6 +19,22 @@ test("weekly spending and joint split", () => {
   assert.equal(checkinWeekStart("2026-11-16", 1), "2026-11-16"); // Monday
   setCheckinDay(0); assert.equal(checkinDayName(), "Sunday"); assert.equal(checkinWeekStart("2026-11-14"), "2026-11-08");
   setCheckinDay(null); assert.equal(checkinDayName(), "Friday");
+});
+
+test("lines transferred separately show each person what goes where", () => {
+  const line = (id, owner, planned, more) => ({ id, month: "2027-01", grp: "needs", name: id, owner, planned, paid_from: "", ...more });
+  const plan = (lines, mode = "income") => jointPlan({ bills: [], bill_payments: [], budget_months: [], budget_lines: [
+    line("Pay", "a", 3000, { grp: "income" }), line("Pay", "b", 2000, { grp: "income" }), ...lines] }, (id, fallback) => (id === "joint-split" ? { "Joint account": mode } : fallback), "2027-01").groups[0];
+  const food = line("Food", "joint", 500, { separate: true }), rent = line("Rent", "joint", 1000.01);
+  const g = plan([rent, food]);
+  assert.deepEqual(g.parts, [{ id: "rest", name: "everything else", a: 600.01, b: 400 }, { id: "Food", name: "Food", a: 300, b: 200 }]);
+  assert.deepEqual([g.a, g.b], [900.01, 600]); // what you move in total doesn't change
+  assert.deepEqual(plan([rent, { ...food, separate: false }]).parts, []);
+  assert.deepEqual(plan([food]).parts.map((p) => p.name), ["Food"]); // nothing else to move
+  for (const [a, b] of [[400, 350], [1000, 900]]) { // you each say what you put in: less than it costs, and more
+    const own = plan([rent, food, line("a in", "a", a, { paid_from: "Joint account" }), line("b in", "b", b, { paid_from: "Joint account" })]);
+    for (const [k, v] of [["a", a], ["b", b]]) assert.equal(Math.round(own.parts.reduce((n, p) => n + p[k], 0) * 100) / 100, v);
+  }
 });
 
 test("joint cash flow", () => {

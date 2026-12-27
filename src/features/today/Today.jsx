@@ -79,7 +79,7 @@ export default function Today() {
   const showMonth = shown.donut && month.planned > 0;
   return (
     <>
-      <div className="flex flex-col items-center text-center sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:text-left gap-4 mb-8 lg:mb-10">
+      <div className="flex flex-col items-center text-center sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:text-left gap-4 pt-12 sm:pt-10 mb-8 lg:mb-10">
         <div>
           <p className="text-muted text-[15px]">{new Date(date + "T12:00:00").toLocaleDateString(region().locale, { weekday: "long", day: "numeric", month: "long" })}</p>
           <h1 className="text-[32px] leading-[1.15]">{isToday ? greeting() : "Catching up"}{name ? `, ${name}` : ""}</h1>

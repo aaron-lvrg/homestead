@@ -1,8 +1,9 @@
 import { nextDue } from "./bills.js";
-import { addDays, isoDate } from "./dates.js";
+import { addDays, isoDate, monthLabel } from "./dates.js";
 import { money, money0 } from "./format.js";
 import { streak } from "./routine.js";
 
+const price = (n) => (Number.isInteger(Number(n)) ? money0(n) : money(n));
 // "Water, 6k steps and Cook" (at most three names, then "and 2 more")
 const listOf = (names) => (names.length <= 3 ? names.join(", ").replace(/, ([^,]*)$/, " and $1")
   : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`);
@@ -24,6 +25,21 @@ export function routineNudge(name, daily, set, today = isoDate()) {
 const REMINDERS = { checkin: true, payday: true, routine: true, todos: false, bills: false, backup: true };
 export const wantsReminder = (cfg, owner, kind) => cfg?.[owner]?.[kind] ?? cfg?.[kind] ?? REMINDERS[kind];
 
+// One person's payday message: what they still have to move, the same as Today's to-dos say.
+// groups: from jointPlan. pots: from pendingTopups. A private pot isn't named, because it may be a surprise. planned: is there a budget yet?
+export function paydayNote({ who, key, groups = [], pots = [], planned = true }) {
+  const title = "🎉 Payday!", month = monthLabel(key);
+  if (!planned) return { title, body: `${month} doesn't have a budget yet. Set it up, then move your money.`, path: "/budget" };
+  const joint = groups.filter((g) => g[who] > 0 && !g.moved[who]).map((g) => {
+    const parts = g.parts.filter((p) => p[who] > 0).map((p) => `${price(p[who])} for ${p.name}`);
+    const and = parts.some((p) => p.includes(" and ")) ? " plus " : " and "; // "bills and everything else plus Food"
+    return `${parts.length ? parts.join(and) : price(g[who])} into ${g.name}`;
+  });
+  const saving = pots.map((p) => (p.secret || p.private ? "money into a private pot" : `${price(p.left)} into ${p.name || "a pot"}`));
+  const all = [joint, saving].filter((x) => x.length).map(listOf).join(", and ");
+  return { title, path: "/", body: all ? `Move ${all}.` : `You've already moved everything for ${month}. Nothing to do.` };
+}
+
 // The one morning message: to-dos due today or overdue, and bills due tomorrow that aren't ticked off. Null if there are none.
 // owner: a person gets their own things and joint ones; "joint" gets only joint ones (for ntfy, which others may be able to read).
 export function morningNote({ owner, todos = [], bills = [], payments = [], today = isoDate(), amounts = true }) {
@@ -33,7 +49,6 @@ export function morningNote({ owner, todos = [], bills = [], payments = [], toda
   const due = bills.filter((b) => mine(b) && b.active && nextDue(b, tomorrow) === tomorrow
     && !payments.some((p) => p.bill_id === b.id && p.due_date === tomorrow));
   if (!open.length && !due.length) return null;
-  const price = (n) => (Number.isInteger(Number(n)) ? money0(n) : money(n));
   const part = (label, names) => (names.length ? `${label}: ${listOf(names)}.` : "");
   const body = [
     part("Due today", open.filter((t) => t.due === today).map((t) => t.title)),

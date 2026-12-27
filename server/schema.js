@@ -56,6 +56,7 @@ ALTER TABLE pots ADD COLUMN IF NOT EXISTS rate numeric; -- interest, % a year (A
 ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS pot_id uuid REFERENCES pots ON DELETE SET NULL; -- a Savings line's pot: sets that pot's monthly top-up -- the account's card colour on Today (a PALETTE or CARD_COLORS id)
 ALTER TABLE pots ADD COLUMN IF NOT EXISTS held_in uuid REFERENCES accounts ON DELETE SET NULL; -- null = a bank-app pot
 ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS paid_from text NOT NULL DEFAULT ''; -- for joint lines: which shared account or pot
+ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS separate boolean NOT NULL DEFAULT false; -- joint lines: moved into the joint account as its own transfer
 ALTER TABLE bills ADD COLUMN IF NOT EXISTS grp text CHECK (grp IN ('needs', 'wants')); -- null = by type
 ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS leftover text; -- what happened to unspent weekly money: rolled | pot | kept
 ALTER TABLE lists ADD COLUMN IF NOT EXISTS owner text NOT NULL DEFAULT 'joint';

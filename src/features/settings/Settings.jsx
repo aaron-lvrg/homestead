@@ -116,7 +116,7 @@ export default function Settings() {
             <div className="flex flex-col pt-2">
               <Toggle label="To-dos" hint={`Due today or overdue: ${people[whose]}'s and joint ones`} {...remind("todos")} />
               <Toggle label="Bills" hint={`The day before one is due: ${people[whose]}'s and joint ones`} {...remind("bills")} />
-              <Toggle label="Payday" hint="A nudge to move the month's money" {...remind("payday")} />
+              <Toggle label="Payday" hint={`On ${people[whose]}'s own payday: how much to move, and where`} {...remind("payday")} />
               <Toggle label="Backup problems" hint="If there hasn't been a good backup for two days" {...remind("backup")} />
             </div>
           </div>

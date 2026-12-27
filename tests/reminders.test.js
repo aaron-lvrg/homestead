@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { morningNote, routineNudge, wantsReminder } from "../shared/reminders.js";
+import { paydayInPeriod, setPayday } from "../shared/paydays.js";
+import { morningNote, paydayNote, routineNudge, wantsReminder } from "../shared/reminders.js";
 import { tickSet } from "../shared/routine.js";
 
 test("routine nudge wording", () => {
@@ -26,6 +27,29 @@ test("each person chooses their reminders, and the old household choice still co
   const cfg = { payday: false, a: { payday: true, bills: true } };
   assert.deepEqual(["a", "b"].map((o) => wantsReminder(cfg, o, "payday")), [true, false]);
   assert.deepEqual(["a", "b"].map((o) => wantsReminder(cfg, o, "bills")), [true, false]);
+});
+
+test("payday comes on each person's own day", () => {
+  const rules = { a: { type: "day", weekend: true }, b: { type: "last-working" } };
+  setPayday(rules);
+  assert.deepEqual(["a", "b"].map((o) => paydayInPeriod(rules, o, "2027-01")), ["2026-12-24", "2026-12-31"]); // the 25th is a bank holiday
+  assert.equal(paydayInPeriod({ a: rules.a }, "b", "2027-01"), "2026-12-24"); // hasn't set one: when the month starts
+  setPayday({ day: 1 });
+  assert.equal(paydayInPeriod({ day: 1 }, "b", "2027-01"), "2027-01-01");
+  setPayday(null);
+});
+
+test("the payday message says what that person still has to move", () => {
+  const parts = [{ name: "bills", a: 1081.21, b: 820.59 }, { name: "Food", a: 284.26, b: 215.74 }];
+  const joint = { name: "Joint account", a: 1365.47, b: 1036.33, moved: { a: true }, parts };
+  const body = (more) => paydayNote({ who: "b", key: "2027-01", groups: [joint], ...more }).body;
+  assert.equal(body({ pots: [{ name: "Holiday", left: 100 }] }), "Move £820.59 for bills and £215.74 for Food into Joint account, and £100 into Holiday.");
+  assert.equal(body({ groups: [{ ...joint, parts: [] }] }), "Move £1,036.33 into Joint account.");
+  assert.match(body({ groups: [{ ...joint, parts: [{ ...parts[0], name: "bills and everything else" }, parts[1]] }] }), /everything else plus £215.74 for Food into/);
+  assert.equal(body({ who: "a" }), "You've already moved everything for January 2027. Nothing to do.");
+  const secret = body({ who: "a", pots: [{ name: "Surprise party", left: 50, secret: "x" }] });
+  assert.equal(secret, "Move money into a private pot."); // no name and no amount
+  assert.equal(paydayNote({ who: "b", key: "2027-01", planned: false }).path, "/budget");
 });
 
 test("the morning message", () => {

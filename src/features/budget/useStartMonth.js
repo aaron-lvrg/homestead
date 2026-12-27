@@ -7,7 +7,7 @@ function startMonthLines(db, key) {
   const earlier = db.budget_months.map((m) => m.id).filter((id) => id < key).sort().at(-1);
   if (earlier) {
     return db.budget_lines.filter((l) => l.month === earlier).sort(byOrder)
-      .map(({ grp, name, owner, planned, weekly, sort, paid_from, pot_id }) => ({ month: key, grp, name, owner, planned, weekly, sort, paid_from, pot_id }));
+      .map(({ grp, name, owner, planned, weekly, sort, paid_from, pot_id, separate }) => ({ month: key, grp, name, owner, planned, weekly, sort, paid_from, pot_id, separate }));
   }
   const pots = sum(db.pots, "monthly");
   return [

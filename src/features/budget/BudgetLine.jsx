@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRightArrowLeft, Calculator, Calendar, Ellipsis, Grip, Receipt, TrashBin } from "@gravity-ui/icons";
+import { ArrowRightArrowLeft, BranchesRight, Calculator, Calendar, Ellipsis, Grip, Receipt, TrashBin } from "@gravity-ui/icons";
 import { Button, Dropdown, Label } from "@heroui/react";
 import { lineActual } from "../../../shared/budget.js";
 import { currencySymbol, money } from "../../../shared/format.js";
@@ -33,6 +33,10 @@ export function LineActions({ name, items }) {
   );
 }
 
+const SeparatePill = ({ className = "" }) => (
+  <span title="Moved into the joint account as its own transfer" className={`shrink-0 rounded-full bg-default px-2 py-0.5 text-[11px] font-medium text-muted whitespace-nowrap ${className}`}>Separate transfer</span>
+);
+
 export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
   const { db, update, remove } = useData();
   const owners = useOwnerOptions();
@@ -55,12 +59,15 @@ export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
   const [picked, togglePicked, adding] = usePick(cost.id, cost.amount, cost.name);
   const price = (pick) => <div className="h-10 flex items-center justify-end px-3 text-sm"><Pickable {...pick}>{money(pick.amount)}</Pickable></div>;
   const [editing, setEditing] = useState(false);
+  const canSeparate = canWeekly && line.owner === "joint", separate = canSeparate && line.separate;
   const actions = (
     <LineActions name={line.name || "this line"} items={[
       { id: "pick", label: picked ? "Take out of the total" : "Add to the total", icon: Calculator, run: togglePicked },
       canWeekly && { id: "weekly", label: line.weekly ? "Stop weekly tracking" : "Track in weekly check-in", icon: Calendar,
         run: () => update("budget_lines", line.id, { weekly: !line.weekly }) },
       canWeekly && { id: "move", label: line.grp === "needs" ? "Move to Wants" : "Move to Needs", icon: ArrowRightArrowLeft, run: () => onMove(line.grp === "needs" ? "wants" : "needs") },
+      canSeparate && { id: "separate", label: line.separate ? "Transfer with the rest" : "Transfer separately", icon: BranchesRight,
+        run: () => update("budget_lines", line.id, { separate: !line.separate }) },
       canWeekly && !line.weekly && onMakeBill && { id: "bill", label: "Make it a bill or subscription", icon: Receipt, run: () => onMakeBill(line) },
       { id: "delete", label: "Delete line", icon: TrashBin, danger: true, run: () => remove("budget_lines", line.id, line.name || "the line") },
     ]} />
@@ -72,6 +79,7 @@ export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
       lead={<button type="button" {...handle} aria-label={`Move ${line.name || "line"}`} className={`${LEAD} touch-none h-11`}><Grip className="size-4" /></button>}
       name={line.name || "Untitled"}
       sub={<><OwnerChip owner={line.owner} />{line.weekly && <><span aria-hidden>·</span>Weekly</>}
+        {separate && <SeparatePill />}
         {pot && <><span aria-hidden>·</span><span className="truncate">Into {pot.name}</span></>}</>}
       amount={money(actual ?? planned)} tone={actual != null && diff < 0 ? "text-danger" : ""}
       note={actual == null ? null : `of ${money(planned)}`}
@@ -110,6 +118,7 @@ export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
         {isSaving && <Pick label={`Pot for ${line.name || "this line"}`} hideLabel className={`w-40 shrink-0 ml-6 -mt-2 @5xl:m-0 ${pot ? "" : "unset"}`} value={line.pot_id || "none"}
           options={potOptions.map((o) => ({ ...o, id: o.id || "none" }))}
           onChange={(k) => update("budget_lines", line.id, { pot_id: k === "none" ? null : k })} />}
+        {separate && <SeparatePill className="ml-9 mb-1 @5xl:m-0 @5xl:mr-3" />}
       </div>
       </div>
       <div className="order-last flex justify-end">{actions}</div>
