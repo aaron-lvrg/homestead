@@ -13,6 +13,8 @@ Back up before you update (**Settings → Data → Back up now**): this one adds
 - The payday reminder comes on your own payday and says how much to move, and where. Before, you both got the same one when the budget month started.
 - Putting money into a joint pot remembers who put it in.
 - When you're all caught up, To do on Today says so in the middle of the card instead of in one small line.
+- Take anything you don't need this week off the shopping list with the bin beside it. It's back next week, or sooner from **removed this week** under the list.
+- Paste the shopping list back in: copy it to your notes, put a ✅ next to what you got, then use **Paste** to tick those off in Homestead.
 
 **Self-hosting**
 - `GET /metrics` for Prometheus: the last good backup, backups and notifications that failed, Ask's token use, the database and the version. Off until you set `METRICS_TOKEN`, and it never includes your money. `docs/metrics.md` lists them all, with alerts to copy.

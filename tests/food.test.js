@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aisleOf, listItem, newlyGot, pickMeals, readShop, shoppingList, shopLabel, shopSummary } from "../shared/food.js";
+import { aisleOf, listItem, newlyGot, pickMeals, readShop, readTicked, shoppingList, shopLabel, shopSummary, weekList } from "../shared/food.js";
 
 test("weekly meals", () => {
   const list = shoppingList([{ ingredients: "2 Onions\nMince\n\n" }, { ingredients: "onions\n3x eggs\nmince" }]);
@@ -8,6 +8,24 @@ test("weekly meals", () => {
   const meals = [{ id: 1 }, { id: 2 }, { id: 3 }];
   assert.deepEqual(pickMeals(meals, 2, [1]).map((m) => m.id).sort(), [2, 3]);
   assert.equal(pickMeals(meals, 5).length, 3);
+});
+
+test("removed items stay off this week's list, unless typed back in", () => {
+  const meals = [{ ingredients: "2 onions\nMilk" }, { ingredients: "3 Onions\nBread" }];
+  const names = (plan) => weekList(plan, meals).map(listItem);
+  assert.deepEqual(names({}), ["Bread", "Milk", "5 onions"]);
+  assert.deepEqual(names({ removed: ["onions", "milk"] }), ["Bread"]);
+  assert.deepEqual(names({ removed: ["onions"], extras: ["1 onions", "Candles"] }), ["Bread", "Candles", "Milk", "onions"]);
+});
+
+test("a copied list pasted back with ticks", () => {
+  const items = shoppingList([{ ingredients: "3 onions\nMilk\nBread\nEggs\n7up\nBen & Jerry's\n500g mince\nHam" }]);
+  const read = (text) => { const r = readTicked(text, items); return [r.keys.sort(), r.extras]; };
+  assert.deepEqual(read("Fruit & veg\n✅ Onions ×3\n\nDairy & eggs\nMilk ✅\nEggs"), [["milk", "onions"], []]);
+  assert.deepEqual(read("- [x] Bread\n- [ ] Milk\n• ✔️ 7up\r\n☑️Eggs\n✓ 500g mince"), [["500g mince", "7up", "bread", "eggs"], []]);
+  assert.deepEqual(read("✅ Ben & Jerry’s\n✅\u00a03 onions\n✅ ✅ Onions x2"), [["ben & jerry's", "onions"], []]);
+  assert.deepEqual(read("✅ Bakery\n✅\n✅ Wine\n✅ wine\nCrisps"), [[], ["Wine"]]);
+  assert.deepEqual(read(""), [[], []]);
 });
 
 test("shop aisles", () => {

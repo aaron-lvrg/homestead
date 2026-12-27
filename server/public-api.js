@@ -11,7 +11,7 @@ import { billMonthly, FREQUENCIES, FREQUENCY_HELP, nextDue } from "../shared/bil
 import { billGroup, lineActual, monthBills, monthBreakdown, monthTotals, paidAmount, visibleFor, weeklyPots } from "../shared/budget.js";
 import { addDays, addMonths, daysBetween, isoDate, monthLabel, setCheckinDay, weekStart } from "../shared/dates.js";
 import { accountPaydown, payoff } from "../shared/debts.js";
-import { aisleOf, AISLES, readShop, shoppingList, shopSummary } from "../shared/food.js";
+import { aisleOf, AISLES, readShop, shopSummary, weekList } from "../shared/food.js";
 import { region, setRegion, sum } from "../shared/format.js";
 import { monthKey, periodRange, setPayday } from "../shared/paydays.js";
 import { planPots } from "../shared/potplan.js";
@@ -183,7 +183,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     const { db: d, setting } = await load();
     const plan = { ids: [], got: [], extras: [], ...setting("meal-week", {}) };
     const meals = d.meals.filter((m) => !m.always), picked = plan.ids.map((id) => meals.find((m) => m.id === id)).filter(Boolean);
-    const got = new Set(plan.got), items = shoppingList([...picked, ...d.meals.filter((m) => m.always), { ingredients: plan.extras.join("\n") }]);
+    const got = new Set(plan.got), items = weekList(plan, [...picked, ...d.meals.filter((m) => m.always)]);
     const shops = d.spends.filter((s) => s.shop).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     return { picked, got, items, shops };
   }

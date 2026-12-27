@@ -1,17 +1,44 @@
 // Food shop: merge each meal's ingredients (one per line, optional leading count like "2 onions" or "2x onion")
 // into one shopping list. Same name (ignoring case) is added up: [{ key, name, qty }].
+const linesOf = (text) => (text || "").split("\n").map((l) => l.trim()).filter(Boolean);
+function readLine(line) {
+  const [, n, name] = line.match(/^(\d+(?:\.\d+)?)\s*x?\s+(.+)$/i) || [, "1", line];
+  return { key: name.toLowerCase(), name, qty: Number(n) };
+}
 export function shoppingList(meals) {
   const out = new Map();
-  for (const m of meals) for (const raw of (m.ingredients || "").split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    const [, n, rest] = line.match(/^(\d+(?:\.\d+)?)\s*x?\s+(.+)$/i) || [, "1", line];
-    const key = rest.toLowerCase();
-    const item = out.get(key) || { key, name: rest, qty: 0 };
-    item.qty += Number(n);
+  for (const m of meals) for (const line of linesOf(m.ingredients)) {
+    const { key, name, qty } = readLine(line);
+    const item = out.get(key) || { key, name, qty: 0 };
+    item.qty += qty;
     out.set(key, item);
   }
   return [...out.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
+// This week's list. `removed` hides what the meals and every-week things ask for, so typing one back in as a one-off still adds it.
+export function weekList({ extras = [], removed = [] }, meals) {
+  const skip = new Set(removed);
+  const needed = meals.map((m) => ({ ingredients: linesOf(m.ingredients).filter((l) => !skip.has(readLine(l).key)).join("\n") }));
+  return shoppingList([...needed, { ingredients: extras.join("\n") }]);
+}
+
+// The copied list, pasted back from a notes app with ticks added: { keys: ticked items on the list, extras: ticked lines that aren't }.
+// Ticks can be on either side of the name, and "- [x]" is how some apps copy a checklist.
+const TICK = /[✅✔☑✓]\uFE0F?|\[x\]/giu;
+const plain = (s) => s.replace(/[\s\u00a0]+/g, " ").replace(/’/g, "'").trim().toLowerCase();
+export function readTicked(text, items) {
+  const byName = new Map(items.map((i) => [plain(i.name), i.key]));
+  const keys = new Set(), extras = new Map();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(TICK, " ").replace(/^[\s\u00a0]*[-*•◦][\s\u00a0]+/, "").replace(/[\s\u00a0]+/g, " ").trim();
+    if (raw.search(TICK) < 0 || !line || AISLES.some((a) => plain(a) === plain(line))) continue;
+    const name = line.replace(/ ?[×x] ?\d+(?:\.\d+)?$/i, "");
+    const key = [line, name, readLine(name).name].map((s) => byName.get(plain(s))).find(Boolean);
+    if (key) keys.add(key);
+    else if (!extras.has(plain(line))) extras.set(plain(line), line);
+  }
+  return { keys: [...keys], extras: [...extras.values()] };
 }
 
 // n random meals (Fisher–Yates). Avoids `avoid` (e.g. last week's) when there are enough others.

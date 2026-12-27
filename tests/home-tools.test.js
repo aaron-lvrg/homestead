@@ -6,9 +6,9 @@ import { addDays, isoDate, weekStart } from "../shared/dates.js";
 
 const today = isoDate(), at = "2026-01-01T00:00:00Z";
 const T = {
-  settings: [{ id: "people", value: { a: "Sam", b: "Alex" } }, { id: "meal-week", value: { ids: ["m1", "m2", "gone"], got: ["onions"], extras: ["Candles"] } }],
+  settings: [{ id: "people", value: { a: "Sam", b: "Alex" } }, { id: "meal-week", value: { ids: ["m1", "m2", "gone"], got: ["onions"], extras: ["Candles"], removed: ["bread"] } }],
   meals: [{ id: "m1", name: "Bolognese", kind: "dinner", ingredients: "2 onions\nSpaghetti", always: false }, { id: "m2", name: "Soup", kind: "lunch", ingredients: "1 onions\n3 carrots", always: false },
-    { id: "m3", name: "Curry", kind: "dinner", ingredients: "Rice", always: false }, { id: "s", name: "Every week", ingredients: "Milk", always: true }],
+    { id: "m3", name: "Curry", kind: "dinner", ingredients: "Rice", always: false }, { id: "s", name: "Every week", ingredients: "Milk\nBread", always: true }],
   routine_items: [{ id: "w", name: "Water", per: "day", target: 1, sort: 1, active: true }, { id: "r", name: "Read", per: "day", target: 1, sort: 2, active: true }, { id: "x", name: "Exercise", per: "week", target: 3, sort: 3, active: true }],
   routine_ticks: [{ item_id: "w", owner: "a", date: today }, { item_id: "w", owner: "a", date: addDays(today, -1) }, { item_id: "x", owner: "b", date: weekStart(today) }],
   pots: [{ id: "p1", name: "Trip", owner: "joint", target: 1000, monthly: 100 }, { id: "p2", owner: "b", private: true, locked: true, target: 0, monthly: 0 }],
