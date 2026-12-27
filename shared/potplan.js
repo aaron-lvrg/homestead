@@ -1,7 +1,7 @@
 import { monthBills } from "./budget.js";
 import { daysBetween, isoDate } from "./dates.js";
 import { sum } from "./format.js";
-import { billFromPot, lineFromPot } from "./frompot.js";
+import { billFromPot, canSeparate, lineFromPot } from "./frompot.js";
 import { inPeriod, monthKey, paydayInPeriod } from "./paydays.js";
 import { TOPUP_NOTE, topups } from "./pots.js";
 import { jointPlan } from "./split.js";
@@ -60,9 +60,10 @@ export function paydayList(data, setting, who, { key = monthKey(), today } = {})
     if (p.own > 0) rows.push({ ...base, id: p.id, items, amount: p.own, left: p.ownLeft });
     if (p.either > 0) joint.push({ ...base, id: `${p.id}:joint`, items: [], amount: p.either, left: p.eitherLeft });
   }
-  if (planned) for (const l of db.budget_lines.filter((l) => l.month === key && l.owner === who && l.grp === "savings" && !l.pot_id && !l.paid_from?.trim() && l.planned > 0)) {
+  if (planned) for (const l of db.budget_lines.filter((l) => l.month === key && l.owner === who && l.planned > 0
+    && (l.grp === "savings" ? !l.pot_id && !l.paid_from?.trim() : l.separate && canSeparate(db, l)))) {
     const done = l.actual != null || !!plan.movedAll[`line:${l.id}`]?.[who];
-    rows.push({ id: `line:${l.id}`, kind: "line", place: l.name || "Savings", items: [], filled: l.actual != null, amount: Number(l.planned), left: done ? 0 : Number(l.planned) });
+    rows.push({ id: `line:${l.id}`, kind: "line", place: l.name || (l.grp === "savings" ? "Savings" : "Untitled"), items: [], filled: l.actual != null, amount: Number(l.planned), left: done ? 0 : Number(l.planned) });
   }
   return { who, rows, joint, left: pence(sum(rows, "left")), plan };
 }

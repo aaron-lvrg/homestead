@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { monthBills, monthTotals, visibleFor } from "../shared/budget.js";
 import { addDays, addMonths, isoDate } from "../shared/dates.js";
-import { potEntryFor, setAsides } from "../shared/frompot.js";
+import { potEntryFor, potsFor, setAsides } from "../shared/frompot.js";
 import { monthKey, periodRange, setPayday } from "../shared/paydays.js";
 import { paydayDone, paydayList, planPots } from "../shared/potplan.js";
 import { shareWeight } from "../shared/split.js";
@@ -45,6 +45,28 @@ const couple = () => home({
   settings: [{ id: "joint-split", value: { "Joint account": "income" } }],
 });
 const settingOf = (db) => (id, fallback) => db.settings.find((s) => s.id === id)?.value ?? fallback;
+
+test("your own lines can be transferred separately", () => {
+  const db = couple(), list = (d = db, who = "b") => paydayList(d, settingOf(d), who, { key: now }), row = (l) => l.rows.find((r) => r.place === "Hair");
+  const add = (more) => ({ ...db, budget_lines: [...db.budget_lines, line("Hair", "needs", "b", 60, more)] });
+  assert.equal(row(list(add())), undefined);
+  assert.deepEqual([row(list(add({ separate: true }))).left, list(add({ separate: true })).left], [60, list().left + 60]);
+  assert.equal(row(list(add({ separate: true }), "a")), undefined);
+  const ticked = { ...add({ separate: true }), settings: [...db.settings, { id: `joint-${now}`, value: { "line:Hair": { b: isoDate() } } }] };
+  assert.deepEqual([row(list(ticked)).left, list(ticked).left], [0, list().left]);
+  assert.equal(row(list(add({ separate: true, pot_id: "nails" }))), undefined); // it's in the pot's row instead
+  assert.equal(row(list(add({ separate: true, paid_from: "Joint account" }))), undefined); // already in the joint transfer
+});
+
+test("you're only offered your own pots and joint ones", () => {
+  const pots = [{ id: "his", owner: "a" }, { id: "trip", owner: "joint" }, { id: "hers", owner: "b" }, { id: "secret", owner: "b", locked: true }];
+  const ids = (...a) => potsFor(pots, ...a).map((p) => p.id);
+  assert.deepEqual(ids("b"), ["hers", "trip"]);
+  assert.deepEqual(ids("a"), ["his", "trip"]);
+  assert.deepEqual(ids("b", "his"), ["hers", "his", "trip"]); // already on it
+  assert.deepEqual(ids("b", "secret"), ["hers", "secret", "trip"]);
+  assert.deepEqual(ids("joint"), ["trip", "his", "hers"]);
+});
 
 test("payday lists every place to move money to once", () => {
   const db = couple(), list = (who, d = db) => paydayList(d, settingOf(d), who, { key: now });

@@ -41,6 +41,17 @@ export function billFromPot(db, bill, date) {
 }
 
 // Bills that don't come out every month are saved up for: what each one needs this month, so there's enough on the day.
+// Whether a Needs or Wants line can be its own transfer on payday. Not when it comes from a pot, which has its own already, or when
+// it's what someone pays into a shared place
+export const canSeparate = (db, l) => (l.grp === "needs" || l.grp === "wants") && !lineFromPot(db, l) && (l.owner === "joint" || !l.paid_from?.trim());
+
+// Pots to offer for something of `owner`'s: their own, then joint ones. Joint costs can come from anyone's, joint first.
+// `keep` is the pot it's on now, listed whoever's it is.
+export const potsFor = (pots, owner, keep) => {
+  const own = (p) => (p.owner === owner ? 0 : 1);
+  return pots.filter((p) => p.id === keep || (!p.locked && (owner === "joint" || p.owner === owner || p.owner === "joint"))).sort((x, y) => own(x) - own(y));
+};
+
 export const isSavedFor = (bill) => !!bill.pot_id && bill.frequency !== "monthly" && bill.frequency !== "weekly";
 const AHEAD = 12;
 const toPay = (db, bill, key) => dueDatesInMonth(bill, key).filter((d) => billFromPot(db, bill, d) && payment(db, bill, d)?.status !== "missed");

@@ -130,6 +130,7 @@ export function BillForm({ editing, onClose, onSaved, title }) {
   const { db, create, update, remove } = useData();
   const owners = useOwnerOptions();
   const { potFrom } = useNewPot();
+  const [whose, setWhose] = useState(editing.owner || "joint");
   const today = isoDate();
   const debts = db.accounts.filter((a) => isDebt(a.type) && (!a.archived || a.id === editing.debt_id));
   const save = async (v) => {
@@ -154,9 +155,9 @@ export function BillForm({ editing, onClose, onSaved, title }) {
               options={[{ id: "needs", label: "Need (must pay)" }, { id: "wants", label: "Want (nice to have)" }]} />
             <div className="grid grid-cols-2 gap-3">
               <SelectField label="Type" name="category" defaultValue={editing.category || "bill"} options={CATEGORIES} />
-              <SelectField label="Whose" name="owner" defaultValue={editing.owner || "joint"} options={owners} />
+              <SelectField label="Whose" name="owner" defaultValue={whose} onChange={setWhose} options={owners} />
             </div>
-            <PaidFromField value={editing.pot_id} hint="On payday you'll be asked to move its money into the pot. A yearly bill is saved up for month by month, and ticking the bill takes the money out" />
+            <PaidFromField owner={whose} value={editing.pot_id} hint="On payday you'll be asked to move its money into the pot. A yearly bill is saved up for month by month, and ticking the bill takes the money out" />
             {debts.length > 0 && <SelectField label="Pays off" name="debt_id" defaultValue={editing.debt_id || ""}
               hint="Each time you tick this bill as paid, what you owe there goes down by the amount, after any interest."
               options={[{ id: "", label: "Nothing" }, ...debts.map((a) => ({ id: a.id, disabled: !!debtProblem(a),
