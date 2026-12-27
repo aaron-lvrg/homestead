@@ -1,6 +1,7 @@
 import { version } from "../../package.json";
 import { seedDemo } from "../features/welcome/demo.js";
 import { KEY } from "./demo.js";
+import { createLogin } from "./login.js";
 import { createStore } from "./store.js";
 
 const FRESH_DAYS = 14; // the sample data is made around today's date, so after a while away it starts again
@@ -12,7 +13,7 @@ const read = () => {
 };
 
 // What the app asks the server for besides its tables. Anything else (Ask, notifications, backups, keys) isn't in the demo.
-const FIXED = { "auth-config": { enabled: false }, system: { version, open: false, ask: false, update: { enabled: false }, backup: null } };
+const FIXED = { system: { version, open: false, ask: false, update: { enabled: false }, backup: null } };
 
 export async function startDemo() {
   let timer = null, over = false;
@@ -37,12 +38,12 @@ export async function startDemo() {
   ready = true;
   save();
 
+  const login = createLogin({ email: import.meta.env.VITE_DEMO_EMAIL, password: import.meta.env.VITE_DEMO_PASSWORD });
   const real = window.fetch.bind(window);
   window.fetch = async (url, options = {}) => {
     if (typeof url !== "string" || !url.startsWith("/api/")) return real(url, options);
-    const path = url.slice(5), method = options.method ?? "GET";
-    const { code, body } = method === "GET" && FIXED[path] ? { code: 200, body: FIXED[path] }
-      : store.handle(method, path, options.body && JSON.parse(options.body));
+    const path = url.slice(5), method = options.method ?? "GET", sent = options.body && JSON.parse(options.body);
+    const { code, body } = method === "GET" && FIXED[path] ? { code: 200, body: FIXED[path] } : login(method, path, sent) ?? store.handle(method, path, sent);
     if (options.keepalive) save(); // the page is closing
     return new Response(code === 204 ? null : JSON.stringify(body), { status: code, headers: { "content-type": "application/json" } });
   };

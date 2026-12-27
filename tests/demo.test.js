@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createLogin } from "../src/demo/login.js";
 import { createStore } from "../src/demo/store.js";
 import { TABLES } from "../src/demo/tables.js";
 import { seedDemo } from "../src/features/welcome/demo.js";
@@ -20,6 +21,23 @@ test("the demo's tables come from the server's schema", () => {
   api("POST", "budget_months", { id: "2027-01" });
   const { id, created_at, ...line } = api("POST", "budget_lines", { month: "2027-01", grp: "needs", planned: "12.50" });
   assert.deepEqual(line, { month: "2027-01", grp: "needs", name: "", owner: "joint", planned: 12.5, actual: null, weekly: false, sort: 0, pot_id: null, paid_from: "", separate: false, leftover: null });
+});
+
+test("the demo's sign-in, only when it's been given an email and password", () => {
+  const kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const open = createLogin({}, storage);
+  assert.equal(open("GET", "auth-config").body.enabled, false);
+  assert.equal(open("GET", "pots"), null);
+  const login = createLogin({ email: "demo@example.com", password: "Tea and toast" }, storage);
+  const session = (l = login) => l("GET", "auth/get-session").body;
+  const signIn = (email, password) => login("POST", "auth/sign-in/email", { email, password }).code;
+  assert.equal(login("GET", "auth-config").body.enabled, true);
+  assert.equal(session(), null);
+  assert.deepEqual([signIn("demo@example.com", "tea and toast"), signIn("x@example.com", "Tea and toast"), signIn()], [401, 401, 401]);
+  assert.equal(session(), null);
+  assert.equal(signIn(" Demo@Example.com ", "Tea and toast"), 200);
+  assert.ok(session());
+  assert.equal(session(createLogin({ email: "demo@example.com", password: "changed" }, storage)), null, "a new password asks again");
 });
 
 test("the demo refuses what the server would, and deletes what hangs off a row", () => {

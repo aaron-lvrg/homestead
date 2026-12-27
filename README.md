@@ -297,7 +297,9 @@ node scripts/seed-demo.mjs http://localhost:3000  # demo data, only on a test in
 
 `npm run build:demo` puts a version that needs no server in `dist-demo`: plain files for any static host. Each visitor gets their own sample data, kept in their browser (`localStorage`), and **Reset demo** in the menu starts it again. So does two weeks away, because the sample data is made around today's date. Set the host to answer addresses it doesn't know, like `/budget`, with `index.html`.
 
-Reminders, backups, sign-in, private lists and pots, Ask and the API need a server, so they're left out. `src/demo/` answers what the app would ask the server, using the tables in `server/schema.js`.
+To show it to a few people first, set `VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` when you build it. The demo then opens on the sign-in page, and asks search engines to leave it out. This is checked in the browser, and the password can be found in the built files, so use one you don't use anywhere else.
+
+Reminders, backups, real sign-in, private lists and pots, Ask and the API need a server, so they're left out. `src/demo/` answers what the app would ask the server, using the tables in `server/schema.js`.
 
 ### How it's built
 

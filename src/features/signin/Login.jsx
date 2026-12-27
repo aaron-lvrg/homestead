@@ -101,7 +101,7 @@ function Login({ cfg, onCancel }) {
             ))}
           </div>
         )}
-        {cfg.password && !cfg.setup && (mayJoin ? (
+        {cfg.note ? <p className="text-xs text-muted">{cfg.note}</p> : cfg.password && !cfg.setup && (mayJoin ? (
           <Button variant="ghost" size="sm" className="self-center text-muted" onPress={() => { setMode(mode === "in" ? "up" : "in"); setMsg(null); }}>
             {mode === "in" ? "Create an account" : "I already have an account"}
           </Button>
