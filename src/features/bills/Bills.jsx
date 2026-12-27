@@ -22,6 +22,8 @@ import { Empty, Meta, Section } from "../../components/Section.jsx";
 import { Stat } from "../../components/Stat.jsx";
 import { useData } from "../../data.jsx";
 import { useRemembered } from "../../hooks/useRemembered.js";
+import { usePotName } from "../../hooks/usePotColor.js";
+import { PaidFromField, useNewPot } from "../pots/PaidFrom.jsx";
 import { useShare } from "../budget/useShare.js";
 
 const CATEGORIES = [
@@ -38,12 +40,13 @@ export function dueText(due, today = isoDate()) {
 export default function Bills() {
   const { db, create, update, remove, visible, ownerName } = useData();
   const ed = useEditor();
+  const potName = usePotName();
   const owners = useOwnerOptions();
   const today = isoDate();
   const bills = visible(db.bills).map((b) => ({ ...b, due: nextDue(b, today) }));
   const [view, setView] = useRemembered("bills", { sort: { column: "due", direction: "ascending" }, filter: "all" });
   const [query, setQuery] = useState("");
-  const found = bills.filter((b) => matches(query, [b.name, catLabel(b.category), ownerName(b.owner), FREQ_LABEL[b.frequency], !b.active && "Paused", amountText(b.amount)]));
+  const found = bills.filter((b) => matches(query, [b.name, catLabel(b.category), ownerName(b.owner), FREQ_LABEL[b.frequency], !b.active && "Paused", b.pot_id && potName(b.pot_id), amountText(b.amount)]));
   const shown = sortRows(found.filter((b) => view.filter === "all" || b.category === view.filter), view.sort, {
     name: (b) => b.name.toLowerCase(),
     due: (b) => (b.active ? b.due : "9999"), // paused bills sink to the end
@@ -101,7 +104,7 @@ export default function Bills() {
                     <Meta>
                       {/* phones have no date column, so the date takes the category's place */}
                       <span><span className="sm:hidden">{b.active ? dueText(b.due, today) : catLabel(b.category)}</span><span className="hidden sm:inline">{catLabel(b.category)}</span></span>
-                      <OwnerChip owner={b.owner} />{!b.active && "Paused"}</Meta>
+                      <OwnerChip owner={b.owner} />{b.pot_id && `From ${potName(b.pot_id)}`}{!b.active && "Paused"}</Meta>
                   </span>
                 ),
                 due: <span className="text-sm text-muted tabular-nums whitespace-nowrap">{b.active ? dueText(b.due, today) : "Paused"}</span>,
@@ -126,6 +129,7 @@ export default function Bills() {
 export function BillForm({ editing, onClose, onSaved, title }) {
   const { db, create, update, remove } = useData();
   const owners = useOwnerOptions();
+  const { potFrom } = useNewPot();
   const today = isoDate();
   const debts = db.accounts.filter((a) => isDebt(a.type) && (!a.archived || a.id === editing.debt_id));
   const save = async (v) => {
@@ -134,7 +138,7 @@ export function BillForm({ editing, onClose, onSaved, title }) {
   };
   return (
     <FormModal isOpen onClose={onClose} title={title || (editing.id ? "Edit bill" : "Add bill")} numbers={["amount"]}
-            onSubmit={(v) => save({ ...v, active: v.active === "yes", ...("debt_id" in v && { debt_id: v.debt_id || null }) })}
+            onSubmit={async ({ new_pot, ...v }) => save({ ...v, pot_id: await potFrom({ ...v, new_pot }, v.owner), active: v.active === "yes", ...("debt_id" in v && { debt_id: v.debt_id || null }) })}
             onDelete={editing.id && (async () => (await confirmDelete(`Delete ${editing.name}?`,
               "It'll stop showing in your budgets and weekly check-ins. To stop it for now, pause it instead."))
               && remove("bills", editing.id).then(() => true))}>
@@ -152,6 +156,7 @@ export function BillForm({ editing, onClose, onSaved, title }) {
               <SelectField label="Type" name="category" defaultValue={editing.category || "bill"} options={CATEGORIES} />
               <SelectField label="Whose" name="owner" defaultValue={editing.owner || "joint"} options={owners} />
             </div>
+            <PaidFromField value={editing.pot_id} hint="On payday you'll be asked to move its money into the pot. A yearly bill is saved up for month by month, and ticking the bill takes the money out" />
             {debts.length > 0 && <SelectField label="Pays off" name="debt_id" defaultValue={editing.debt_id || ""}
               hint="Each time you tick this bill as paid, what you owe there goes down by the amount, after any interest."
               options={[{ id: "", label: "Nothing" }, ...debts.map((a) => ({ id: a.id, disabled: !!debtProblem(a),

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRightArrowLeft, BranchesRight, Calculator, Calendar, Ellipsis, Grip, Receipt, TrashBin } from "@gravity-ui/icons";
+import { ArrowRightArrowLeft, BranchesRight, Calculator, Calendar, Ellipsis, Grip, Receipt, TrashBin, Wallet } from "@gravity-ui/icons";
 import { Button, Dropdown, Label } from "@heroui/react";
 import { lineActual } from "../../../shared/budget.js";
 import { currencySymbol, money } from "../../../shared/format.js";
@@ -9,6 +9,7 @@ import { FormModal } from "../../components/FormModal.jsx";
 import { OwnerChip, useOwnerOptions } from "../../components/people.jsx";
 import { Pickable, usePick } from "../../components/PickTotal.jsx";
 import { useData } from "../../data.jsx";
+import { PaidFromField, PaidFromModal, useNewPot } from "../pots/PaidFrom.jsx";
 import { LEAD, PickRow } from "./PhoneRow.jsx";
 
 // The ⋯ menu in the Actions column. items: [{ id, label, icon, run, danger }], falsy entries skipped.
@@ -33,8 +34,9 @@ export function LineActions({ name, items }) {
   );
 }
 
-const SeparatePill = ({ className = "" }) => (
-  <span title="Moved into the joint account as its own transfer" className={`shrink-0 rounded-full bg-default px-2 py-0.5 text-[11px] font-medium text-muted whitespace-nowrap ${className}`}>Separate transfer</span>
+// Where the money comes from, when it isn't simply the account
+const FromNote = ({ pot, className = "" }) => (
+  <span title={pot ? `Paid from ${pot}` : "Moved into the joint account as its own transfer"} className={`text-xs text-muted truncate ${className}`}>{pot ? `From ${pot}` : "Separate transfer"}</span>
 );
 
 export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
@@ -59,13 +61,17 @@ export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
   const [picked, togglePicked, adding] = usePick(cost.id, cost.amount, cost.name);
   const price = (pick) => <div className="h-10 flex items-center justify-end px-3 text-sm"><Pickable {...pick}>{money(pick.amount)}</Pickable></div>;
   const [editing, setEditing] = useState(false);
-  const canSeparate = canWeekly && line.owner === "joint", separate = canSeparate && line.separate;
+  const [choosing, setChoosing] = useState(false);
+  const { potFrom } = useNewPot();
+  const fromPot = canWeekly && pot ? (pot.locked ? "a private pot" : pot.name || "Untitled pot") : null;
+  const canSeparate = canWeekly && line.owner === "joint" && !pot, separate = canSeparate && line.separate;
   const actions = (
     <LineActions name={line.name || "this line"} items={[
       { id: "pick", label: picked ? "Take out of the total" : "Add to the total", icon: Calculator, run: togglePicked },
       canWeekly && { id: "weekly", label: line.weekly ? "Stop weekly tracking" : "Track in weekly check-in", icon: Calendar,
         run: () => update("budget_lines", line.id, { weekly: !line.weekly }) },
       canWeekly && { id: "move", label: line.grp === "needs" ? "Move to Wants" : "Move to Needs", icon: ArrowRightArrowLeft, run: () => onMove(line.grp === "needs" ? "wants" : "needs") },
+      canWeekly && { id: "pot", label: "Paid from…", icon: Wallet, run: () => setChoosing(true) },
       canSeparate && { id: "separate", label: line.separate ? "Transfer with the rest" : "Transfer separately", icon: BranchesRight,
         run: () => update("budget_lines", line.id, { separate: !line.separate }) },
       canWeekly && !line.weekly && onMakeBill && { id: "bill", label: "Make it a bill or subscription", icon: Receipt, run: () => onMakeBill(line) },
@@ -79,21 +85,23 @@ export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
       lead={<button type="button" {...handle} aria-label={`Move ${line.name || "line"}`} className={`${LEAD} touch-none h-11`}><Grip className="size-4" /></button>}
       name={line.name || "Untitled"}
       sub={<><OwnerChip owner={line.owner} />{line.weekly && <><span aria-hidden>·</span>Weekly</>}
-        {separate && <SeparatePill />}
-        {pot && <><span aria-hidden>·</span><span className="truncate">Into {pot.name}</span></>}</>}
+        {(separate || fromPot) && <><span aria-hidden>·</span><FromNote pot={fromPot} /></>}
+        {isSaving && pot && <><span aria-hidden>·</span><span className="truncate">Into {pot.name}</span></>}</>}
       amount={money(actual ?? planned)} tone={actual != null && diff < 0 ? "text-danger" : ""}
       note={actual == null ? null : `of ${money(planned)}`}
       end={actions} onClick={() => setEditing(true)} />
+    {choosing && <PaidFromModal line={line} onClose={() => setChoosing(false)} />}
     {editing && (
       <FormModal isOpen onClose={() => setEditing(false)} title={line.name || "Budget line"}
-        onSubmit={(v) => update("budget_lines", line.id, {
-          name: v.name, owner: v.owner, ...(isSaving ? { pot_id: v.pot_id || null } : {}),
+        onSubmit={async (v) => update("budget_lines", line.id, {
+          name: v.name, owner: v.owner, ...(isSaving ? { pot_id: v.pot_id || null } : canWeekly ? { pot_id: await potFrom(v, v.owner) } : {}),
           ...(isShare ? {} : { planned: Number(v.planned) || 0 }),
           ...(isShare || line.weekly ? {} : { actual: v.actual === "" ? null : Number(v.actual) }),
         })}>
         <Field label="Name" name="name" defaultValue={line.name} placeholder="What is it?" />
         <SelectField label="Whose" name="owner" defaultValue={line.owner} options={owners} />
         {isSaving && <SelectField label="Into pot" name="pot_id" defaultValue={line.pot_id || ""} options={potOptions} />}
+        {canWeekly && <PaidFromField value={line.pot_id} hint="On payday you'll be asked to move its money into the pot" />}
         {isShare ? <p className="text-sm text-muted">This is your share of a joint line. Change the full amount on the Everyone tab</p> : (
           <div className="grid grid-cols-2 gap-3">
             <Field label={`Planned (${currencySymbol()})`} name="planned" type="number" defaultValue={line.planned} />
@@ -118,7 +126,7 @@ export function Line({ line, handle, share = 1, onMakeBill, onMove }) {
         {isSaving && <Pick label={`Pot for ${line.name || "this line"}`} hideLabel className={`w-40 shrink-0 ml-6 -mt-2 @5xl:m-0 ${pot ? "" : "unset"}`} value={line.pot_id || "none"}
           options={potOptions.map((o) => ({ ...o, id: o.id || "none" }))}
           onChange={(k) => update("budget_lines", line.id, { pot_id: k === "none" ? null : k })} />}
-        {separate && <SeparatePill className="ml-9 mb-1 @5xl:m-0 @5xl:mr-3" />}
+        {(separate || fromPot) && <FromNote pot={fromPot} className="ml-9 mb-1 @5xl:m-0 @5xl:mr-3 max-w-48" />}
       </div>
       </div>
       <div className="order-last flex justify-end">{actions}</div>

@@ -9,12 +9,14 @@ import { Pickable } from "../../components/PickTotal.jsx";
 import { Reveal } from "../../components/Reveal.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
+import { usePotName } from "../../hooks/usePotColor.js";
 import { LineActions } from "./BudgetLine.jsx";
 import { LEAD, PhoneRow, PickRow } from "./PhoneRow.jsx";
 
 export function BillsLine({ bills, monthKey: key, title = "Bills & subscriptions", onEditBill }) {
   const [open, setOpen] = useState(false);
   const { ownerName } = useData();
+  const potName = usePotName();
   const diff = (planned, actual) => (Math.abs(planned - actual) < 0.005 ? <span className="text-muted">—</span>
     : <span className={actual > planned ? "text-danger" : "text-success"}>{actual < planned ? "+" : "−"}{money(Math.abs(planned - actual))}</span>);
   // the expected amount and what really came out, as they show in the two columns
@@ -30,10 +32,11 @@ export function BillsLine({ bills, monthKey: key, title = "Bills & subscriptions
       const actual = paidAmount(bill, payment), missed = payment?.status === "missed";
       return (
         <PickRow key={bill.id + date} pick={pickOf(item, payment && !missed ? actual : null)} className="pl-7" lead={<span className={LEAD}><Tick done={payment?.status === "paid"} className="size-4" /></span>}
-          name={bill.name} sub={<>{shortDay(date)}<span aria-hidden>·</span><OwnerChip owner={bill.owner} /></>}
+          name={bill.name} sub={<>{item.of ? `Put aside for ${shortDay(item.due)}` : shortDay(date)}<span aria-hidden>·</span><OwnerChip owner={bill.owner} />
+            {bill.pot_id && !item.of && <><span aria-hidden>·</span><span className="truncate">From {potName(bill.pot_id)}</span></>}</>}
           amount={money(payment && !missed ? actual : bill.amount)} tone={missed ? "text-muted line-through" : ""}
           note={missed ? "Didn't come out" : payment && Math.abs(actual - bill.amount) > 0.005 ? `of ${money(bill.amount)}` : null}
-          onClick={() => onEditBill?.(bill)} aria-label={`Edit ${bill.name}`} />
+          onClick={() => onEditBill?.(item.of ?? bill)} aria-label={`Edit ${bill.name}`} />
       );
     })}</Reveal>
     <div className="hidden @3xl:block py-2 border-b border-separator">
@@ -64,7 +67,7 @@ export function BillsLine({ bills, monthKey: key, title = "Bills & subscriptions
                 <span className="min-w-0 flex items-center gap-2 pl-3">
                   <Tick done={payment?.status === "paid"} className="size-3.5" />
                   <span className="truncate">{bill.name}</span>
-                  <span className="text-muted tabular-nums text-xs shrink-0">{dateLabel(date)}</span>
+                  <span className="text-muted tabular-nums text-xs truncate">{item.of ? `Put aside for ${dateLabel(item.due)}` : dateLabel(date)}{bill.pot_id && ` · From ${potName(bill.pot_id)}`}</span>
                 </span>
                 <span className="hidden @3xl:block text-xs text-muted px-3">{ownerName(bill.owner)}</span>
                 <span className="text-right tabular-nums px-3"><Pickable {...pickOf(item)}>{money(bill.amount)}</Pickable></span>
@@ -73,7 +76,7 @@ export function BillsLine({ bills, monthKey: key, title = "Bills & subscriptions
                 </span>
                 <span className="hidden @3xl:block text-right tabular-nums">{payment ? diff(Number(bill.amount), actual) : <span className="text-muted">—</span>}</span>
                 <span className="flex justify-end">
-                  {onEditBill && <LineActions name={bill.name} items={[{ id: "edit", label: "Edit bill", icon: Pencil, run: () => onEditBill(bill) }]} />}
+                  {onEditBill && <LineActions name={bill.name} items={[{ id: "edit", label: "Edit bill", icon: Pencil, run: () => onEditBill(item.of ?? bill) }]} />}
                 </span>
               </li>
             );

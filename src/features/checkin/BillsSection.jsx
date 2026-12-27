@@ -9,6 +9,8 @@ import { Pickable, usePick } from "../../components/PickTotal.jsx";
 import { Reveal } from "../../components/Reveal.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
+import { billFromPot } from "../../../shared/frompot.js";
+import { usePotName } from "../../hooks/usePotColor.js";
 import { useRemembered } from "../../hooks/useRemembered.js";
 import { LineActions } from "../budget/BudgetLine.jsx";
 import { billsToConfirm } from "./status.js";
@@ -19,6 +21,7 @@ const untickToasts = new Map(); // "bill/date" -> its open "unticked" message, c
 function BillRow({ item, since }) {
   const { db, create, update, drop } = useData();
   const { bill, date, payment } = item;
+  const potName = usePotName();
   const [amount, setAmount] = useState(Number(bill.amount).toFixed(2));
   const key = `${bill.id}/${date}`;
   const confirm = (status) => {
@@ -52,6 +55,7 @@ function BillRow({ item, since }) {
           <span className="tabular-nums">{dateLabel(date)}</span>
           {!payment && date < since && <span className="text-warning">· earlier</span>}
           <span aria-hidden>·</span><OwnerChip owner={bill.owner} />
+          {billFromPot(db, bill, date) && <><span aria-hidden>·</span><span className="truncate">From {potName(bill.pot_id)}</span></>}
         </p>
         {debt && <p className="text-xs text-muted truncate"><span className="tabular-nums">{money(latestBalance(db.account_balances, debt.id)?.balance ?? 0)}</span> left on {debt.name}</p>}
       </div>

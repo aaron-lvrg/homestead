@@ -14,7 +14,7 @@ export const region = () => REGION;
 let hidden = false;
 export const hideMoney = (on) => { hidden = on; };
 export const money = (n, dp = 2) => hidden ? `${currencySymbol()}••••` : (fmt[dp] ??= new Intl.NumberFormat(REGION.locale,
-  { style: "currency", currency: REGION.currency, minimumFractionDigits: dp, maximumFractionDigits: dp })).format(n || 0);
+  { style: "currency", currency: REGION.currency, minimumFractionDigits: dp, maximumFractionDigits: dp })).format(Math.abs(n) * 10 ** dp < 0.5 ? 0 : n || 0); // never "-£0.00"
 export const money0 = (n) => money(n, 0);
 // "£", "$", "€", "kr"...: for input prefixes and "Amount (£)" labels
 export const currencySymbol = () => new Intl.NumberFormat(REGION.locale, { style: "currency", currency: REGION.currency })

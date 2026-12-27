@@ -1,6 +1,6 @@
 // The money half of Today: getting started, the headline numbers, the month's to-dos and bills coming up.
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight } from "@gravity-ui/icons";
 import { Button, Card } from "@heroui/react";
 import { activeAccounts, netWorthNow, netWorthSeries } from "../../../shared/accounts.js";
@@ -9,9 +9,8 @@ import { weeklyPots } from "../../../shared/budget.js";
 import { addMonths, checkinDayName, dateLabel, daysBetween, isoDate, monthLabel } from "../../../shared/dates.js";
 import { money, sum } from "../../../shared/format.js";
 import { monthKey, periodRange } from "../../../shared/paydays.js";
-import { pendingTopups, startsLater, topupFor } from "../../../shared/pots.js";
+import { paydayDone, paydayList } from "../../../shared/potplan.js";
 import { streak, tickSet } from "../../../shared/routine.js";
-import { jointPlan } from "../../../shared/split.js";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
 import { InfoTip } from "../../components/InfoTip.jsx";
 import { Reveal } from "../../components/Reveal.jsx";
@@ -20,12 +19,11 @@ import { Stat } from "../../components/Stat.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
 import { dueText } from "../bills/Bills.jsx";
-import { JointTransfers } from "../budget/JointTransfers.jsx";
 import { LeftoverActions, useLeftovers } from "../budget/Payday.jsx";
+import { PaydayModal } from "../budget/PaydayList.jsx";
 import { useStartMonth } from "../budget/useStartMonth.js";
 import { useBalanceCheck } from "../checkin/BalanceCheck.jsx";
 import { billsToConfirm, checkedInThisWeek } from "../checkin/status.js";
-import { TopupList } from "../pots/TopupList.jsx";
 import { TodosDue, useTodosDue } from "../todos/Todos.jsx";
 
 function Task({ done, title, children }) {
@@ -113,20 +111,21 @@ export function AtAGlance({ who }) {
   );
 }
 
-// One to-do as a single line with a short summary; tapping it opens its buttons underneath.
-function OpenableTask({ title, summary, open, onToggle, children }) {
+// One to-do as a single line with a short summary; tapping it opens its buttons underneath, or a window if there's no children.
+// done: a finished one that's still worth saying.
+function OpenableTask({ title, summary, open, done = false, onToggle, children }) {
   return (
     <li className="border-b border-separator last:border-0">
-      <button type="button" onClick={onToggle} aria-expanded={open}
+      <button type="button" onClick={onToggle} {...(children ? { "aria-expanded": open } : { "aria-haspopup": "dialog" })}
         className="w-full flex items-center gap-3 py-3 text-left rounded-md hover:bg-default/40 focus-visible:outline-2 focus-visible:outline-focus">
-        <Tick done={false} className="size-5 shrink-0" />
+        <Tick done={done} className="size-5 shrink-0" />
         <span className="flex-1 min-w-0">
-          <span className="block text-sm font-medium">{title}</span>
+          <span className={`block text-sm ${done ? "text-muted" : "font-medium"}`}>{title}</span>
           {summary && <span className="block text-xs text-muted mt-0.5">{summary}</span>}
         </span>
         <ChevronDown className={`size-4 text-muted shrink-0 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
       </button>
-      <Reveal open={open}><div className="flex flex-col gap-2 pl-8 pb-3">{children}</div></Reveal>
+      {children && <Reveal open={open}><div className="flex flex-col gap-2 pl-8 pb-3">{children}</div></Reveal>}
     </li>
   );
 }
@@ -140,6 +139,9 @@ export function MonthTodo({ tabs }) {
   const who = owner !== "all" ? owner : me || undefined;
   const startMonth = useStartMonth();
   const [openTitle, setOpenTitle] = useState(null); // null = the first one
+  const [paying, setPaying] = useState(false);
+  const { hash } = useLocation(), navigate = useNavigate();
+  useEffect(() => { if (hash === "#payday") { setPaying(true); navigate("/", { replace: true }); } }, [hash]); // from the payday reminder
   const [tab, setTab] = useState("money");
   const mine = useTodosDue();
   const leftovers = useLeftovers();
@@ -149,25 +151,19 @@ export function MonthTodo({ tabs }) {
   const balances = useBalanceCheck();
   const lines = visible(db.budget_lines);
   const hasMonth = db.budget_months.some((m) => m.id === key);
-  const pending = pendingTopups(db.pot_entries, db.pots, { who });
   const prevExists = db.budget_months.some((m) => m.id === prevKey);
   const prevMissing = lines.filter((l) => l.month === prevKey && l.grp !== "income" && !l.weekly && l.actual == null).length;
   const thisMissing = lines.filter((l) => l.month === key && l.grp !== "income" && !l.weekly && l.actual == null).length;
   const hasWeekly = lines.some((l) => l.month === key && l.weekly);
   const billsToCheck = billsToConfirm(db, visible).filter((i) => !i.payment).length;
-  const joint = jointPlan(db, setting, key);
+  // payday: every transfer still to make, for one of you or both
+  const lists = (who ? [who] : ["a", "b"]).map((o) => paydayList(db, setting, o, { key })), sharedLeft = sum(lists[0].joint, "left");
+  // joint pots are filled from the joint account, so adding them to what each person moves would count that money twice
+  const ownLeft = sum(lists, "left"), places = [...new Set(lists.flatMap((l) => l.rows.filter((r) => r.left > 0).map((r) => r.place)))];
+  const payday = ownLeft > 0 ? `Move ${money(ownLeft)}${places.length === 1 ? ` into ${places[0]}` : " on payday"}` : `Move ${money(sharedLeft)} into joint pots`;
+  const paydayWho = who ? null : lists.filter((l) => l.rows.length).map((l) => `${people[l.who]} ${l.left > 0 ? money(l.left) : "done"}`).concat(sharedLeft > 0 ? `Joint pots ${money(sharedLeft)}` : []).join(" · ");
 
-  const jointWho = ["a", "b"].filter((o) => joint.groups.some((g) => g[o] > 0))
-    .map((o) => `${people[o]} ${joint.groups.every((g) => !g[o] || g.moved[o]) ? "done" : "to do"}`).join(" · ");
-
-  const places = joint.groups.filter((g) => !who || g[who] > 0), toMove = who ? sum(places, who) : joint.costs;
-  const jointDone = who ? places.every((g) => g.moved[who]) : joint.allMoved;
-
-  // One person, one place: what it's made of fits under the title, so it's there without opening anything
-  const parts = who && places.length === 1 ? places[0].parts.filter((p) => p[who] > 0) : [];
-  const made = parts.length > 0 && parts.map((p) => (
-    <span key={p.id} className="block mt-1 relative pl-3.5 before:absolute before:left-0 before:content-['•']"><span className="tabular-nums text-foreground">{money(p[who])}</span> for {p.name}</span>
-  ));
+  const sorted = paydayDone(db, setting, who, { key, today });
 
   // [show?, done?, title, body, one-line summary]
   const tasks = [
@@ -177,13 +173,10 @@ export function MonthTodo({ tabs }) {
       <Button key="b" size="sm" variant="secondary" className="self-start" onPress={() => startMonth(key)}>
         Start {monthLabel(key, true)} {prevExists ? `(copy ${monthLabel(prevKey, true)})` : ""}
       </Button>, prevExists ? `Starts as a copy of ${monthLabel(prevKey, true)}` : "Start from scratch"],
-    [hasMonth && toMove > 0, jointDone, places.length > 1 ? `Move money for shared costs (${money(toMove)})` : `Move ${money(toMove)} into ${places[0]?.name}`,
-      <JointTransfers key="j" monthKey={key} plan={joint} who={who} />, made || (who ? "Your part" : jointWho)],
+    [lists.some((l) => l.rows.length || l.joint.length), ownLeft + sharedLeft < 0.005, payday, null, paydayWho],
     [hasWeekly || billsToCheck > 0, checkedInThisWeek(setting) && !billsToCheck, `${checkinDayName()} check-in: go through this week's spending and bills`, <>
       {billsToCheck > 0 && <p className="text-sm text-muted">{billsToCheck} bill{billsToCheck === 1 ? "" : "s"} to tick off</p>}
       <Go to="/checkin">Open check-in</Go></>, billsToCheck > 0 ? `${billsToCheck} bill${billsToCheck === 1 ? "" : "s"} to tick off` : "Log this week's spends"],
-    [db.pots.some((p) => topupFor(p, who) > 0 && !startsLater(p)), !pending.length, "Move money into your pots", <TopupList key="t" pots={pending} who={who} />,
-      `${pending.length} pot${pending.length === 1 ? "" : "s"} · ${money(sum(pending, "left"), 0)}`],
     [balances.items.length > 0 && !balances.dismissed, !balances.pending, "Check every balance", <>
       <p className="text-sm text-muted">{balances.pending} of {balances.items.length} accounts and pots not checked this month</p>
       <Go to="/checkin">Open balance check</Go></>, `${balances.pending} not checked this month`],
@@ -194,7 +187,8 @@ export function MonthTodo({ tabs }) {
       <Go key="m" to={`/budget?m=${key}`}>Open {monthLabel(key, true)}</Go>, `${thisMissing} line${thisMissing === 1 ? "" : "s"} to fill in`],
   ].filter(([show]) => show);
   const open = tasks.filter(([, done]) => !done);
-  const done = tasks.length - open.length;
+  const done = tasks.length - open.length - (sorted ? 1 : 0);
+  const first = open.find(([, , , body]) => body)?.[2];
 
   return (
     <section className="flex flex-col gap-4 h-full" aria-labelledby="today-todo">
@@ -210,22 +204,26 @@ export function MonthTodo({ tabs }) {
       <div className={`flex-1 flex flex-col gap-4 ${tabs ? "xl:grid xl:*:[grid-area:1/1]" : ""}`}>
       <div className={`flex flex-col gap-4 min-w-0 ${tabs && tab !== "money" ? "xl:invisible xl:opacity-0" : ""}`}>
       <h3 className={`text-sm text-muted -mb-2 ${tabs ? "xl:hidden" : ""}`}>This month's money</h3>
-      {open.length === 0 ? <CaughtUp title="All caught up">Nothing to move or check right now. New jobs show up here when they're due.</CaughtUp> : (
+      {open.length === 0 && !sorted ? <CaughtUp title="All caught up">Nothing to move or check right now. New jobs show up here when they're due.</CaughtUp> : (
         <ul className="flex flex-col">
-          {open.map(([, , title, body, summary], i) => {
-            const isOpen = openTitle === null ? i === 0 : openTitle === title;
+          {open.map(([, , title, body, summary]) => {
+            const isOpen = !!body && (openTitle ?? first) === title;
             return (
               <OpenableTask key={title} title={title} summary={summary} open={isOpen}
-                onToggle={() => setOpenTitle(isOpen ? "" : title)}>{body}</OpenableTask>
+                onToggle={() => (body ? setOpenTitle(isOpen ? "" : title) : setPaying(true))}>{body}</OpenableTask>
             );
           })}
+          {sorted && <OpenableTask done title={sorted.waiting ? "Your side of payday is sorted" : "Payday is all sorted 🎉"}
+            summary={sorted.waiting && `${people[sorted.waiting]} still has some to move`} onToggle={() => setPaying(true)} />}
         </ul>
       )}
+      {open.length === 0 && sorted && <CaughtUp title="All caught up">Nothing to move or check right now. New jobs show up here when they're due.</CaughtUp>}
       {done > 0 && open.length > 0 && <p className="text-xs text-muted">{done} more already done this month</p>}
       </div>
       <TodosDue tabs={tabs} className={tabs ? `xl:border-0 xl:pt-0 xl:mt-0 ${tab !== "mine" ? "xl:invisible xl:opacity-0" : ""}` : ""} />
       </div>
       </Card>
+      {paying && <PaydayModal title={ownLeft + sharedLeft < 0.005 ? "All moved" : payday} monthKey={key} lists={lists} onClose={() => setPaying(false)} />}
     </section>
   );
 }

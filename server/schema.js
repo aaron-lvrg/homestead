@@ -53,7 +53,7 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS in_net_worth boolean; -- null = de
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS color text;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS sort integer NOT NULL DEFAULT 0; -- your own order on Net worth. All 0 = never arranged
 ALTER TABLE pots ADD COLUMN IF NOT EXISTS rate numeric; -- interest, % a year (AER), for projections
-ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS pot_id uuid REFERENCES pots ON DELETE SET NULL; -- a Savings line's pot: sets that pot's monthly top-up -- the account's card colour on Today (a PALETTE or CARD_COLORS id)
+ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS pot_id uuid REFERENCES pots ON DELETE SET NULL; -- a Savings line's pot: sets that pot's monthly top-up. On Needs and Wants: the pot it's paid from
 ALTER TABLE pots ADD COLUMN IF NOT EXISTS held_in uuid REFERENCES accounts ON DELETE SET NULL; -- null = a bank-app pot
 ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS paid_from text NOT NULL DEFAULT ''; -- for joint lines: which shared account or pot
 ALTER TABLE budget_lines ADD COLUMN IF NOT EXISTS separate boolean NOT NULL DEFAULT false; -- joint lines: moved into the joint account as its own transfer
@@ -77,6 +77,12 @@ ALTER TABLE bills ADD COLUMN IF NOT EXISTS debt_id uuid REFERENCES accounts ON D
 ALTER TABLE account_balances ADD COLUMN IF NOT EXISTS paid numeric; -- null = a balance someone typed in; else the bill payment behind this one
 ALTER TABLE account_balances ADD COLUMN IF NOT EXISTS rate numeric; -- the debt's interest rate when it was paid
 ALTER TABLE account_balances ADD COLUMN IF NOT EXISTS payment_id uuid UNIQUE REFERENCES bill_payments ON DELETE SET NULL; -- null with paid set: the bill was deleted later
+-- A bill can be paid from a pot. Ticking it, or logging a spend on a line that has a pot, adds a pot entry for the money out (see shared/frompot.js)
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS pot_id uuid REFERENCES pots ON DELETE SET NULL;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS pot_since date; -- when it was given its pot: payments from before then didn't come out of it
+ALTER TABLE pot_entries ADD COLUMN IF NOT EXISTS payment_id uuid UNIQUE REFERENCES bill_payments ON DELETE SET NULL; -- what this paid for. null later = that was deleted with its bill or month
+ALTER TABLE pot_entries ADD COLUMN IF NOT EXISTS spend_id uuid UNIQUE REFERENCES spends ON DELETE SET NULL;
+ALTER TABLE pot_entries ADD COLUMN IF NOT EXISTS line_id uuid UNIQUE REFERENCES budget_lines ON DELETE SET NULL; -- a line's actual, when it isn't tracked weekly
 -- Routine: baseline things done every day, and desirables with a weekly target (train 3x a week).
 -- auto = ticked by something else in the app ('checkin' = the Friday check-in's Done button).
 CREATE TABLE IF NOT EXISTS routine_items (

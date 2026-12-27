@@ -40,7 +40,8 @@ function useActivity(days) {
       const b = bills.get(p.bill_id);
       return { id: p.id, date: p.due_date, at: p.created_at, name: b.name, sub: "Bill came out", amount: Number(p.amount ?? b.amount), owner: b.owner, kind: "bill", color: nameColor(b.name) };
     }),
-    ...db.pot_entries.filter((e) => e.date >= from && potIndex.has(e.pot_id)).map((e) => {
+    // a bill or a logged spend is already in the list, so not again for coming out of its pot
+    ...db.pot_entries.filter((e) => e.date >= from && potIndex.has(e.pot_id) && !e.payment_id && !e.spend_id).map((e) => {
       const [p, i] = potIndex.get(e.pot_id);
       const into = Number(e.amount) >= 0;
       return { id: e.id, date: e.date, at: e.created_at, name: p.name, sub: e.note?.trim() || (into ? "Into pot" : "Out of pot"),

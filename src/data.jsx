@@ -3,13 +3,13 @@
 // which is how changes made by the other person show up.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "@heroui/react";
-import { planPots } from "../shared/budget.js";
 import { colorHex } from "../shared/colors.js";
 import { setCheckinDay } from "../shared/dates.js";
 import { setRegion } from "../shared/format.js";
 import { byOrder } from "../shared/order.js";
 import { personNamed } from "../shared/people.js";
 import { monthKey, setPayday } from "../shared/paydays.js";
+import { planPots } from "../shared/potplan.js";
 import { SIGNED_OUT } from "./features/signin/Login.jsx";
 
 const TABLES = ["settings", "budget_months", "budget_lines", "bills", "pots", "pot_entries",
@@ -81,7 +81,12 @@ export function DataProvider({ children }) {
   };
 
   // Ticking a bill that pays off a debt changes that account's balances on the server, and so can typing one in: fetch them again.
-  const refreshDebts = async (t) => {
+  // Paying for something from a pot does the same to the pot.
+  const refreshLinked = async (t) => {
+    if (["bill_payments", "spends", "budget_lines"].includes(t) && [...(db?.bills ?? []), ...(db?.budget_lines ?? []).filter((l) => l.grp !== "savings")].some((r) => r.pot_id)) {
+      const entries = await call("GET", "/api/pot_entries");
+      setDb((d) => ({ ...d, pot_entries: entries.filter((r) => !isPending("pot_entries", r.id)) }));
+    }
     if (t !== "bill_payments" && t !== "account_balances") return;
     if (!db?.bills.some((b) => b.debt_id) && !db?.account_balances.some((b) => b.paid != null)) return;
     const rows = await call("GET", "/api/account_balances");
@@ -92,7 +97,7 @@ export function DataProvider({ children }) {
     create: guard(async (t, row) => {
       const saved = await call("POST", `/api/${t}`, row);
       setDb((d) => ({ ...d, [t]: [...d[t], saved] }));
-      await refreshDebts(t);
+      await refreshLinked(t);
       return saved;
     }),
     // Optimistic: the screen updates instantly, a failure reloads the truth from the server.
@@ -100,14 +105,14 @@ export function DataProvider({ children }) {
       const { password, ...shown } = patch; // a typed password is sent once and never kept on screen
       setDb((d) => ({ ...d, [t]: d[t].map((r) => (r.id === id ? { ...r, ...shown } : r)) }));
       await call("PATCH", `/api/${t}/${encodeURIComponent(id)}`, patch);
-      await refreshDebts(t);
+      await refreshLinked(t);
       if (patch.password) await lockAll(); // just made private / new password: locked until it's entered
     }),
     // Straight delete with no undo toast, for things undone with one more tap (routine ticks).
     drop: guard(async (t, id) => {
       setDb((d) => ({ ...d, [t]: d[t].filter((r) => r.id !== id) }));
       await call("DELETE", `/api/${t}/${encodeURIComponent(id)}`);
-      await refreshDebts(t);
+      await refreshLinked(t);
     }),
     // Hidden straight away, deleted for real after a few seconds unless Undo is pressed.
     remove: async (t, id, label) => {

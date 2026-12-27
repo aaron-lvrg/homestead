@@ -141,7 +141,10 @@ export function PotCard({ pot, onEdit, onMoney }) {
             </p>
           </div>
         ) : (
-          <p className="text-sm text-muted">{pot.monthly > 0 || pot.rate > 0 ? <Adding pot={pot} /> : "No goal set"}</p>
+          <p className="text-sm text-muted">{pot.monthly > 0 || pot.rate > 0 ? <Adding pot={pot} /> : pot.spending ? null : "No goal set"}</p>
+        )}
+        {pot.spending && (
+          <p className="text-sm text-muted"><span className="tabular-nums text-foreground">{money(pot.spending.total)}</span> this month for {pot.spending.items.map((i) => i.name).join(", ").replace(/, ([^,]*)$/, " and $1")}</p>
         )}
         {last && (
           <p className="text-sm text-muted flex justify-between gap-2">

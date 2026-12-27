@@ -1,3 +1,4 @@
+import { isoDate } from "../../../shared/dates.js";
 import { money } from "../../../shared/format.js";
 import { DEFAULT_PAID_FROM, jointPlan } from "../../../shared/split.js";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
@@ -7,7 +8,8 @@ import { Amount } from "../../components/Stat.jsx";
 import { Tick } from "../../components/Tick.jsx";
 import { useData } from "../../data.jsx";
 import { Breakdown } from "./Breakdown.jsx";
-import { SPLIT_MODES } from "./SplitPreview.jsx";
+
+const SPLIT_MODES = [["equal", "50/50"], ["income", "By income"]];
 
 export function JointPanel({ monthKey: key }) {
   const { db, setting, setSetting, people, ownerColor } = useData();
@@ -23,7 +25,7 @@ export function JointPanel({ monthKey: key }) {
   const setMode = (mode) => setSetting("joint-split", {
     ...(typeof plan.splitSetting === "string" ? {} : plan.splitSetting), [g.name]: mode,
   });
-  const toggle = (k) => setSetting(`joint-${key}`, { ...plan.movedAll, [g.name]: { ...g.moved, [k]: !g.moved[k] } });
+  const toggle = (k) => setSetting(`joint-${key}`, { ...plan.movedAll, [g.name]: { ...g.moved, [k]: !g.moved[k] && isoDate() } });
   return (
     <Section title="Joint account"
       action={!g.funded && (

@@ -1,11 +1,9 @@
-import { planPots } from "../shared/budget.js";
 import { addDays, isoDate, monthLabel } from "../shared/dates.js";
 import { region, setRegion } from "../shared/format.js";
 import { monthKey, paydayInPeriod, periodRange, setPayday } from "../shared/paydays.js";
-import { pendingTopups } from "../shared/pots.js";
+import { paydayList } from "../shared/potplan.js";
 import { morningNote, paydayNote, routineNudge, wantsReminder } from "../shared/reminders.js";
 import { tickSet } from "../shared/routine.js";
-import { jointPlan } from "../shared/split.js";
 import { backupProblem } from "../shared/status.js";
 import { db, getSetting, putSetting } from "./db.js";
 import { ntfy, push, subsFor } from "./notify.js";
@@ -15,8 +13,7 @@ async function paydayMessage(who, key, today) {
   const names = ["budget_months", "budget_lines", "bills", "bill_payments", "pots", "pot_entries", "settings"];
   const data = Object.fromEntries(await Promise.all(names.map(async (t) => [t, (await db.query(`SELECT * FROM ${t}`)).rows])));
   const setting = (id, fallback) => data.settings.find((s) => s.id === id)?.value ?? fallback;
-  return paydayNote({ who, key, planned: data.budget_months.some((m) => m.id === key),
-    groups: jointPlan(data, setting, key).groups, pots: pendingTopups(data.pot_entries, planPots(data, key), { who, key, today }) });
+  return paydayNote({ key, planned: data.budget_months.some((m) => m.id === key), list: paydayList(data, setting, who, { key, today }) });
 }
 
 // Runs every few minutes. "reminders-sent" remembers what already went out, for each person and for ntfy, so nothing is sent twice.

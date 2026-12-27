@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+Back up before you update (**Settings → Data → Back up now**): this one adds to the database.
+
 **Changes**
+- **Paid from** a pot: a bill, or a line in Needs or Wants, can be paid from a pot, like subscriptions, the car or nails. Set it on the bill, or in the ⋯ menu on Monthly budget. On payday you're asked to fill the pot, and ticking the bill or logging the spend takes the money back out. Yearly bills are saved up for month by month, so there's enough when they're due.
+- Payday on Today opens one list of everywhere to move money to, and what it's for. It replaces the separate to-dos for the joint account and pots, and the payday reminder opens it. Once it's all moved, Today says so for a few days, and you can still open the list to undo something.
 - Today only asks you to move your own money into the joint account and pots, not both people's. It knows you by the name on your sign-in, or whose device you say it is in **Settings → Reminders**. Pick someone under **Showing** to see theirs.
 - With **Everyone** showing, each name on Monthly budget has that person's colour beside it.
 - Joint lines can be set to **Transfer separately**, in the ⋯ menu on Monthly budget. For money you keep apart inside the joint account, like food: Today then shows how much of your transfer is for bills and how much is for food.
@@ -15,6 +19,7 @@
 
 **Fixes**
 - Paid **On a set date** uses the 25th it shows straight away. Before, it counted as the 1st until you changed the day. **Earlier if it's a weekend** now covers bank holidays too.
+- With payday on the 15th, 16th or 17th, or the 1st to 3rd, and set to be early at weekends, some budget months were skipped or repeated.
 
 ## 1.2.1 - 2026-12-25
 

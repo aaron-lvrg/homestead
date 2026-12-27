@@ -8,12 +8,13 @@ import {
   ACCOUNT_TYPES, activeAccounts, inNetWorthView, isDebt, latestBalance, netWorthNow, netWorthParts, netWorthSeries,
 } from "../shared/accounts.js";
 import { billMonthly, FREQUENCIES, FREQUENCY_HELP, nextDue } from "../shared/bills.js";
-import { billGroup, lineActual, monthBills, monthBreakdown, monthTotals, paidAmount, planPots, visibleFor, weeklyPots } from "../shared/budget.js";
+import { billGroup, lineActual, monthBills, monthBreakdown, monthTotals, paidAmount, visibleFor, weeklyPots } from "../shared/budget.js";
 import { addDays, addMonths, daysBetween, isoDate, monthLabel, setCheckinDay, weekStart } from "../shared/dates.js";
 import { accountPaydown, payoff } from "../shared/debts.js";
 import { aisleOf, AISLES, readShop, shoppingList, shopSummary } from "../shared/food.js";
 import { region, setRegion, sum } from "../shared/format.js";
 import { monthKey, periodRange, setPayday } from "../shared/paydays.js";
+import { planPots } from "../shared/potplan.js";
 import { goalStatus, monthsTo, potBalance, startWait } from "../shared/pots.js";
 import { dayScore, streak, tickSet, weekCount } from "../shared/routine.js";
 import { shareWeight } from "../shared/split.js";
@@ -87,6 +88,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     const visible = visibleFor(owner), weight = shareWeight(d, setting, owner);
     const t = monthTotals(d, visible, key, weight);
     const bd = monthBreakdown(d, visible, key, weight);
+    const potName = (id) => { const p = d.pots.find((x) => x.id === id); return !p ? null : p.locked ? "a private pot" : p.name; };
     return {
       ...period(key), owner: owner || "everyone", planned: d.budget_months.some((m) => m.id === key),
       income: r2(t.income), planned_out: r2(t.plannedOut), actual_out: r2(t.actualOut),
@@ -94,10 +96,11 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
       // share: how much of a joint row counts for this person (0 when it's paid from a place your own lines already fill)
       lines: visible(d.budget_lines.filter((l) => l.month === key)).sort((a, b) => a.sort - b.sort).map((l) => {
         const actual = lineActual(d, l);
-        return { id: l.id, name: l.name, group: l.grp, owner: l.owner, weekly: l.weekly, paid_from: l.paid_from || null, share: r2(weight(l, key)),
+        return { id: l.id, name: l.name, group: l.grp, owner: l.owner, weekly: l.weekly, paid_from: l.paid_from || null, pot: potName(l.pot_id), share: r2(weight(l, key)),
           planned: r2(l.planned), actual: r2(actual), difference: actual == null ? null : r2(l.planned - actual) };
       }),
-      bills: monthBills(d, visible, key).items.map((i) => ({ bill_id: i.bill.id, name: i.bill.name, group: billGroup(i.bill), owner: i.bill.owner, date: i.date,
+      bills: monthBills(d, visible, key).items.map((i) => ({ bill_id: i.bill.id, name: i.bill.name, group: billGroup(i.bill), owner: i.bill.owner, date: i.date, pot: potName(i.bill.pot_id),
+        ...(i.of && { note: `Put aside this month for ${r2(i.of.amount)} due ${i.due}` }),
         share: r2(weight(i.bill, key)), planned: r2(i.bill.amount), actual: r2(paidAmount(i.bill, i.payment)), status: i.payment?.status ?? "not confirmed" })),
     };
   }
@@ -142,6 +145,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
       if (p.locked) return { id: p.id, owner: p.owner, private: true, locked: true };
       const balance = potBalance(d.pot_entries, p.id), months = p.target > 0 ? monthsTo(balance, p.target, p.monthly, p.rate, startWait(p)) : null;
       return { id: p.id, name: p.name, owner: p.owner, balance: r2(balance), target: r2(p.target),
+        ...(p.spending && { needed_this_month_for_bills_and_spending: p.spending.total, pays_for: p.spending.items.map((i) => ({ name: i.name, this_month: i.amount })) }),
         monthly: r2(p.monthly), monthly_from_budget: !!p.monthly_from_budget, start_date: p.start_date ?? null, interest_rate: p.rate ?? null, held_in_account: p.held_in ?? null,
         still_needed: p.target > 0 ? r2(Math.max(0, p.target - balance)) : null, progress: p.target > 0 ? r2(balance / p.target) : null, months_to_target: months === Infinity ? null : months, private: p.private };
     });
@@ -326,6 +330,8 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
       description: "Raw rows from any table, for anything the other tools don't cover (e.g. spends, account_balances, bill_payments, goals, list_items, routine_ticks, todos)." },
   ];
   const writeResult = (r) => { if (r.code >= 400) throw new Error(r.body.error); return r.body || { deleted: true }; };
+  const POT_HELP = "A bill, or a needs or wants budget line, can be paid from a savings pot: set its pot_id (null = from the account). Ticking the bill, logging a spend or filling in the line's actual then takes the money out of the pot by itself, so never add a pot_entries row for it. "
+    + "To fill a pot on payday add pot_entries {pot_id, amount, date, note: 'Monthly top-up', paid_by: a or b}.";
   const BILL_HELP = `A bill repeats from its start_date; its frequency must be one of: ${FREQUENCY_HELP}. `
     + "Its debt_id can be the id of a loan, mortgage or credit card account that the bill pays off (null = none): each paid bill_payment then lowers what's owed, after interest. "
     + "Tick a bill off with a bill_payments row {bill_id, due_date, status: paid or missed, amount}; amount defaults to the bill's.";
@@ -335,13 +341,13 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
   const WRITE_TOOLS = [
     { name: "create_record", run: async ({ table, data }) => writeResult(await createRow(mustTable(table), data ?? {}, await NO_UNLOCK())),
       inputSchema: obj({ table: { type: "string", enum: TABLES }, data: { type: "object" } }, ["table", "data"]),
-      description: "Add a row to a table, e.g. a spend {line_id, amount, note, date} or an account balance {account_id, balance, date} or a bill {name, amount, frequency, start_date, owner, category}. " + BILL_HELP + " " + ACCOUNT_HELP + " Changes real data: confirm with the user first." },
+      description: "Add a row to a table, e.g. a spend {line_id, amount, note, date} or an account balance {account_id, balance, date} or a bill {name, amount, frequency, start_date, owner, category}. " + BILL_HELP + " " + POT_HELP + " " + ACCOUNT_HELP + " Changes real data: confirm with the user first." },
     { name: "update_record", run: async ({ table, id, data }) => writeResult(await updateRow(mustTable(table), id, data ?? {}, await NO_UNLOCK())),
       inputSchema: obj({ table: { type: "string", enum: TABLES }, id: { type: "string" }, data: { type: "object" } }, ["table", "id", "data"]),
-      description: "Change some columns of one row. " + BILL_HELP + " " + ACCOUNT_HELP + " Changes real data: confirm with the user first." },
+      description: "Change some columns of one row. " + BILL_HELP + " " + POT_HELP + " " + ACCOUNT_HELP + " Changes real data: confirm with the user first." },
     { name: "delete_record", run: async ({ table, id }) => writeResult(await deleteRow(mustTable(table), id, await NO_UNLOCK())),
       inputSchema: obj({ table: { type: "string", enum: TABLES }, id: { type: "string" } }, ["table", "id"]),
-      description: "Delete one row for good. Deleting a bill_payment unticks it and puts back what it took off a debt. Confirm with the user first." },
+      description: "Delete one row for good. Deleting a bill_payment unticks it and puts back what it took off a debt or out of a pot. Confirm with the user first." },
   ];
   const mustTable = (t) => { if (!COLS[t]) throw new Error(`Unknown table. Tables: ${TABLES.join(", ")}`); return t; };
   const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -379,6 +385,9 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     if (schemas.bills) schemas.bills.properties.frequency = { type: "string", enum: FREQUENCIES };
     if (schemas.bills?.properties.debt_id) schemas.bills.properties.debt_id.description = "The loan, mortgage or credit card account this bill pays off. Each paid bill_payment lowers what's owed on it, after interest";
     for (const c of ["paid", "rate", "payment_id"]) if (schemas.account_balances?.properties[c]) Object.assign(schemas.account_balances.properties[c], { readOnly: true, description: "Set by the app when a bill payment lowers this debt" });
+    if (schemas.bills?.properties.pot_id) schemas.bills.properties.pot_id.description = "The savings pot this bill is paid from. Each paid bill_payment takes the money out of it";
+    if (schemas.budget_lines?.properties.pot_id) schemas.budget_lines.properties.pot_id.description = "On a savings line, the pot it goes into. On a needs or wants line, the pot it's paid from";
+    for (const c of ["payment_id", "spend_id", "line_id"]) if (schemas.pot_entries?.properties[c]) Object.assign(schemas.pot_entries.properties[c], { readOnly: true, description: "Set by the app when something paid from the pot takes money out" });
     if (schemas.accounts) schemas.accounts.properties.type = { type: "string", enum: ACCOUNT_TYPES.map((t) => t.id) };
     const ref = (t) => ({ $ref: `#/components/schemas/${t}` });
     const ok = (description, schema = {}) => ({ 200: { description, content: { "application/json": { schema } } } });

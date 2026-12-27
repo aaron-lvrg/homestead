@@ -51,3 +51,16 @@ test("paid on a set date", () => {
   assert.equal(monthKey(new Date(2026, 11, 25)), "2027-01");
   setPayday(null);
 });
+
+test("every month has its own days, whatever day you're paid", () => {
+  for (const day of [1, 2, 3, 14, 15, 16, 17, 18, 25]) for (const b of [null, { type: "last-working" }]) {
+    setPayday({ a: { type: "day", day, weekend: true }, b });
+    for (let y = 2026; y < 2031; y++) for (let m = 1; m < 12; m++) {
+      const [one, next] = [m, m + 1].map((n) => periodRange(`${y}-${String(n).padStart(2, "0")}`));
+      assert.equal(+new Date(next.start) - +new Date(one.end), 864e5, `paid on ${day}, ${y}-${m}`);
+    }
+  }
+  setPayday({ day: 15, weekend: true });
+  assert.deepEqual(periodRange("2027-09"), { start: "2027-08-13", end: "2027-09-14" }); // the 15th is a Sunday
+  setPayday(null);
+});

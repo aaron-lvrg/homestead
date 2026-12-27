@@ -1,5 +1,7 @@
 import { rowProblem } from "../shared/accounts.js";
+import { isoDate } from "../shared/dates.js";
 import { debtBalances, debtProblem } from "../shared/debts.js";
+import { LINK_OF, LINKS, potEntryFor, wasCounted } from "../shared/frompot.js";
 import { COLS, db } from "./db.js";
 import { applyPassword, mayWrite, redact } from "./privacy.js";
 
@@ -11,7 +13,15 @@ function clean(table, body) {
 
 // Every write to bill_payments or account_balances goes through saveRow, so ticking a bill in the app, the API and MCP all do the same.
 const PAID_COLS = ["paid", "rate", "payment_id"]; // only set here, never by a request
-const cleanDebt = (table, data) => { if (table === "account_balances") for (const k of PAID_COLS) delete data[k]; return data; };
+const ownCols = { account_balances: PAID_COLS, pot_entries: LINKS };
+const cleanOwn = (table, data) => { for (const k of ownCols[table] ?? []) delete data[k]; return data; };
+
+// A bill remembers when it was given its pot, so payments from before then stay as they were
+async function stampPot(table, id, data) {
+  if (table !== "bills" || !("pot_id" in data) || "pot_since" in data) return;
+  const was = id && (await db.query("SELECT pot_id FROM bills WHERE id::text = $1", [id])).rows[0]?.pot_id;
+  if ((data.pot_id || null) !== (was || null)) data.pot_since = data.pot_id ? isoDate() : null;
+}
 
 async function debtLinkProblem(table, id, data) {
   if (table === "bills" && data.debt_id != null)
@@ -23,8 +33,23 @@ async function debtLinkProblem(table, id, data) {
   return null;
 }
 
+// Something paid from a pot takes the money out of it, and puts it back if it's undone. entry: what it took out before.
+// Deleting a budget line isn't undoing it: the money was still spent.
+async function payFromPot(q, table, before, after, entry) {
+  if (!after) { if (entry && table !== "budget_lines") await q.query("DELETE FROM pot_entries WHERE id = $1", [entry.id]); return; }
+  const one = async (sql, args) => (await q.query(sql, args)).rows[0];
+  const parent = table === "bill_payments" ? { bill: await one("SELECT * FROM bills WHERE id = $1", [after.bill_id]) }
+    : table === "spends" ? { line: await one("SELECT * FROM budget_lines WHERE id = $1", [after.line_id]) } : {};
+  const want = potEntryFor(table, after, parent);
+  if (entry && !want) await q.query("DELETE FROM pot_entries WHERE id = $1", [entry.id]);
+  else if (entry) await q.query("UPDATE pot_entries SET pot_id = $2, amount = $3, note = $4, date = $5 WHERE id = $1",
+    [entry.id, table === "budget_lines" ? want.pot_id : entry.pot_id, want.amount, want.note, want.date ?? entry.date]);
+  else if (want && !wasCounted(table, before)) await q.query(`INSERT INTO pot_entries (pot_id, amount, note, date, ${LINK_OF[table]}) VALUES ($1, $2, $3, $4, $5)`,
+    [want.pot_id, want.amount, want.note, want.date ?? isoDate(), after.id]);
+}
+
 async function saveRow(table, id, run) {
-  if (table !== "bill_payments" && table !== "account_balances") return run(db);
+  if (!LINK_OF[table] && table !== "account_balances") return run(db);
   const q = await db.connect();
   const one = async (sql, args) => (await q.query(sql, args)).rows[0];
   const touched = new Set();
@@ -33,8 +58,10 @@ async function saveRow(table, id, run) {
     await q.query("BEGIN");
     const before = id && await one(`SELECT * FROM "${table}" WHERE id::text = $1 FOR UPDATE`, [id]);
     const entry = table === "bill_payments" && before && await one("SELECT * FROM account_balances WHERE payment_id = $1", [before.id]);
+    const fromPot = LINK_OF[table] && before && await one(`SELECT * FROM pot_entries WHERE ${LINK_OF[table]} = $1`, [before.id]);
     const result = await run(q);
     const after = result.rows[0]; // none after a delete
+    if (LINK_OF[table]) await payFromPot(q, table, before, after, fromPot);
     if (table === "account_balances") for (const r of [before, after]) if (r) await lock(r.account_id);
     if (table === "bill_payments" && (before || after)) {
       const bill = after && await one("SELECT * FROM bills WHERE id = $1", [after.bill_id]);
@@ -73,7 +100,8 @@ async function saveRow(table, id, run) {
 // Each returns { code, body } for the caller to send. `p` is what the request has unlocked (see privacy()).
 const LOCKED = "This is private. Unlock it with its password first";
 export async function createRow(table, raw, p) {
-  const data = cleanDebt(table, clean(table, raw));
+  const data = cleanOwn(table, clean(table, raw));
+  await stampPot(table, null, data);
   if (!(await mayWrite(null, table, null, data, p))) return { code: 403, body: { error: LOCKED } };
   const bad = rowProblem(table, data) || (await debtLinkProblem(table, null, data)) || applyPassword(table, data, { ...raw, isNew: true });
   if (bad) return { code: 400, body: { error: bad } };
@@ -90,8 +118,9 @@ export async function createRow(table, raw, p) {
   return { code: 201, body: redact(table, [row], locked ?? { lists: new Set(), pots: new Set() })[0] };
 }
 export async function updateRow(table, id, raw, p) {
-  const data = cleanDebt(table, clean(table, raw));
+  const data = cleanOwn(table, clean(table, raw));
   delete data.id;
+  await stampPot(table, id, data);
   if (!(await mayWrite(null, table, id, data, p))) return { code: 403, body: { error: LOCKED } };
   const bad = rowProblem(table, data) || (await debtLinkProblem(table, id, data)) || applyPassword(table, data, raw);
   if (bad) return { code: 400, body: { error: bad } };

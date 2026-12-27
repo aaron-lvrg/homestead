@@ -3,9 +3,10 @@
 import { rowProblem } from "../../shared/accounts.js";
 import { isoDate } from "../../shared/dates.js";
 import { debtBalances, debtProblem } from "../../shared/debts.js";
+import { LINK_OF, LINKS, potEntryFor, wasCounted } from "../../shared/frompot.js";
 import { ROUTINE, TABLES } from "./tables.js";
 
-const PAID_COLS = ["paid", "rate", "payment_id"]; // only set here, as on the server
+const OWN_COLS = { account_balances: ["paid", "rate", "payment_id"], pot_entries: LINKS }; // only set here, as on the server
 class Refused extends Error {}
 
 function fallback({ fallback: f, type }) {
@@ -67,6 +68,19 @@ export function createStore({ saved, onChange = () => {} } = {}) {
     if (debt && !debtProblem(debt)) insert("account_balances", { account_id: debt.id, date: after.due_date, balance: 0, paid: after.amount ?? bill.amount, rate: debt.apr, payment_id: after.id });
     for (const id of new Set([entry?.account_id, debt?.id])) if (id) settle(id);
   }
+  // Paid from a pot: the money comes out of it (payFromPot on the server)
+  const takenFor = (t, row) => LINK_OF[t] && row && data.pot_entries.find((e) => e[LINK_OF[t]] === row.id);
+  function payFromPot(t, before, after) {
+    if (!LINK_OF[t]) return;
+    const entry = takenFor(t, before);
+    const want = potEntryFor(t, after, { bill: t === "bill_payments" && find("bills", after.bill_id), line: t === "spends" && find("budget_lines", after.line_id) });
+    if (entry && want) Object.assign(entry, want, t !== "budget_lines" && { pot_id: entry.pot_id });
+    else if (entry) drop("pot_entries", entry.id);
+    else if (want && !wasCounted(t, before)) insert("pot_entries", { ...want, [LINK_OF[t]]: after.id });
+  }
+  function stampPot(t, before, row) {
+    if (t === "bills" && "pot_id" in row && !("pot_since" in row) && (row.pot_id || null) !== (before?.pot_id ?? null)) row.pot_since = row.pot_id ? isoDate() : null;
+  }
   function linkProblem(t, id, row) {
     if (t === "bills" && row.debt_id != null) return debtProblem(find("accounts", row.debt_id));
     if (t !== "accounts" || !id || !("type" in row || "apr" in row) || !data.bills.some((b) => b.debt_id === id)) return null;
@@ -80,28 +94,33 @@ export function createStore({ saved, onChange = () => {} } = {}) {
     const old = before && { ...before };
     if (method === "DELETE") {
       if (t === "bill_payments") payDebt(old, null);
+      const taken = t !== "budget_lines" && takenFor(t, old);
+      if (taken) drop("pot_entries", taken.id);
       drop(t, id);
       if (t === "account_balances") settle(old.account_id);
       return { code: 204, body: null };
     }
-    const skip = new Set(["created_at", "private", "secret", ...(id ? ["id"] : []), ...(t === "account_balances" ? PAID_COLS : [])]);
+    const skip = new Set(["created_at", "private", "secret", ...(id ? ["id"] : []), ...(OWN_COLS[t] ?? [])]);
     const row = Object.fromEntries(Object.entries(raw).filter(([k]) => TABLES[t].columns[k] && !skip.has(k)));
+    stampPot(t, before, row);
     const bad = rowProblem(t, row) || linkProblem(t, id, row);
     if (bad) throw new Refused(bad);
     if (!id) {
       const made = insert(t, row);
       if (t === "pots" && Number(raw.opening) > 0) insert("pot_entries", { pot_id: made.id, amount: raw.opening, note: "Starting balance" });
       if (t === "bill_payments") payDebt(null, made);
+      payFromPot(t, null, made);
       if (t === "account_balances") settle(made.account_id);
       return { code: 201, body: made };
     }
     if (!Object.keys(row).length) throw new Refused("nothing to update");
     const next = { ...before };
     for (const [k, v] of Object.entries(row)) next[k] = value(TABLES[t].columns[k], v);
-    if (t === "account_balances") for (const k of PAID_COLS) next[k] = null; // typed over: now the truth from its date
+    if (t === "account_balances") for (const k of OWN_COLS[t]) next[k] = null; // typed over: now the truth from its date
     data[t] = data[t].map((r) => (r === before ? next : r));
     try { check(t, next); } catch (e) { data[t] = data[t].map((r) => (r === next ? before : r)); throw e; }
     if (t === "bill_payments") payDebt(old, next);
+    payFromPot(t, old, next);
     if (t === "account_balances") for (const a of new Set([old.account_id, next.account_id])) settle(a);
     return { code: 200, body: next };
   }

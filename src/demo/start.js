@@ -27,6 +27,7 @@ export async function startDemo() {
   const store = createStore({ saved, onChange: () => { if (ready) { clearTimeout(timer); timer = setTimeout(save, 150); } } });
   if (!saved) {
     store.handle("POST", "settings", { id: "region", value: { locale: "en-GB", currency: "GBP", uk: true } });
+    store.handle("POST", "settings", { id: "payday", value: { a: { type: "day", day: 20, weekend: true }, b: { type: "last-working" } } });
     await seedDemo(async (method, path, body) => {
       const r = store.handle(method, path, body);
       if (r.code >= 400) throw new Error(`${method} ${path}: ${r.body.error}`);

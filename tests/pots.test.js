@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { planPots } from "../shared/budget.js";
+import { planPots } from "../shared/potplan.js";
 import { personNamed } from "../shared/people.js";
 import { eta, goalStatus, monthsTo, pendingTopups, potBalance, potPace, runningSeries, startsLater, startWait } from "../shared/pots.js";
 

@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { lineSpent, monthBills, potGroup } from "../../../shared/budget.js";
 import { money, sum } from "../../../shared/format.js";
+import { planPots } from "../../../shared/potplan.js";
 import { DEFAULT_PAID_FROM, jointPlan } from "../../../shared/split.js";
 import { FunnelChart } from "../../components/charts/FunnelChart.jsx";
 import { FilterTabs } from "../../components/FilterTabs.jsx";
@@ -39,6 +40,11 @@ function whoPays(db, setting, key) {
   // shared costs nobody pays into a pot for: split 50/50 or by income
   const unfunded = plan.groups.filter((g) => !g.funded);
   if (unfunded.length) row("Joint account", (p) => sum(unfunded.map((g) => g[p])), { kind: "out", breakdown: breakdown(unfunded) });
+  // joint costs that a pot pays for
+  for (const p of planPots(db, key).filter((x) => x.spending)) {
+    const joint = p.spending.items.filter((i) => i.owner === "joint");
+    if (joint.length) row(p.locked ? "Private pot" : p.name, (o) => sum(joint, o), { kind: "out", place: p.locked ? "Private pot" : p.name, breakdown: joint.map((i) => ({ name: i.name, a: i.a, b: i.b, together: i.amount })) });
+  }
   row("Own bills & spending", (p) => by(p, (l) => (l.grp === "needs" || l.grp === "wants") && !into(l)) + personalBills(p), { kind: "out" });
   row("Savings", (p) => by(p, (l) => l.grp === "savings" && !into(l)), { kind: "out" });
   const income = rows[0];

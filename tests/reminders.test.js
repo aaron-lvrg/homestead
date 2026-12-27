@@ -40,16 +40,21 @@ test("payday comes on each person's own day", () => {
 });
 
 test("the payday message says what that person still has to move", () => {
-  const parts = [{ name: "bills", a: 1081.21, b: 820.59 }, { name: "Food", a: 284.26, b: 215.74 }];
-  const joint = { name: "Joint account", a: 1365.47, b: 1036.33, moved: { a: true }, parts };
-  const body = (more) => paydayNote({ who: "b", key: "2027-01", groups: [joint], ...more }).body;
-  assert.equal(body({ pots: [{ name: "Holiday", left: 100 }] }), "Move £820.59 for bills and £215.74 for Food into Joint account, and £100 into Holiday.");
-  assert.equal(body({ groups: [{ ...joint, parts: [] }] }), "Move £1,036.33 into Joint account.");
-  assert.match(body({ groups: [{ ...joint, parts: [{ ...parts[0], name: "bills and everything else" }, parts[1]] }] }), /everything else plus £215.74 for Food into/);
-  assert.equal(body({ who: "a" }), "You've already moved everything for January 2027. Nothing to do.");
-  const secret = body({ who: "a", pots: [{ name: "Surprise party", left: 50, secret: "x" }] });
-  assert.equal(secret, "Move money into a private pot."); // no name and no amount
-  assert.equal(paydayNote({ who: "b", key: "2027-01", planned: false }).path, "/budget");
+  const joint = (left, ...items) => ({ kind: "joint", place: "Joint account", left, items: items.map(([name, amount]) => ({ name, amount })) });
+  const pot = (name, left, more) => ({ kind: "pot", place: name, left, pot: { name, ...more } });
+  const note = (rows, shared = []) => paydayNote({ key: "2027-01", list: { rows, joint: shared, left: rows.reduce((n, r) => n + r.left, 0) } });
+  const body = (...args) => note(...args).body;
+  const both = [joint(1036.33, ["bills", 820.59], ["Food", 215.74])];
+  assert.equal(body([...both, pot("Holiday", 100)]), "Move £820.59 for bills and £215.74 for Food into Joint account, and £100 into Holiday.");
+  assert.equal(note(both).title, "🎉 Payday! £1,036.33 to move");
+  assert.equal(body([joint(1036.33)]), "Move £1,036.33 into Joint account.");
+  assert.match(body([joint(1036.33, ["bills and everything else", 820.59], ["Food", 215.74])]), /everything else plus £215.74 for Food into/);
+  assert.equal(body([joint(0, ["bills", 820.59]), pot("Holiday", 100)]), "Move £100 into Holiday."); // the joint account is done
+  assert.equal(body([{ kind: "line", place: "Lifetime ISA", left: 250 }], [pot("Holiday", 200)]), "Move £250 into Lifetime ISA and £200 into Holiday.");
+  assert.equal(body([joint(0)]), "You've already moved everything for January 2027. Nothing to do.");
+  const secret = note([pot("Surprise party", 50, { secret: "x" })]);
+  assert.deepEqual([secret.title, secret.body], ["🎉 Payday!", "Move money into a private pot."]); // no name and no amount
+  assert.equal(paydayNote({ key: "2027-01", planned: false }).path, "/budget");
 });
 
 test("the morning message", () => {

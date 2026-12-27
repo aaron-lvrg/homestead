@@ -46,12 +46,14 @@ function ruleDate(rule, ym) {
 }
 // The first payday that lands in calendar month `ym` (can be the end of the previous month if moved back for a weekend).
 const paydayIn = (ym) => RULES.map((r) => ruleDate(r, ym)).sort()[0];
+// Whether pay is for the month after. Goes by the day in the settings, because being paid early for a weekend can move the 15th to the 13th.
+const paidForNext = () => Math.min(...RULES.map((r) => (r.type === "day" ? Number(r.day) || DEFAULT_DAY : 31))) >= 15;
 
 // Budget month `key` runs from a payday to the day before the next one. A payday on the 15th or later
 // funds the *next* month, e.g. paid 25 Oct -> that money is "November" (25 Oct - 24 Nov).
 export function periodRange(key) {
   if (!RULES.length) return { start: `${key}-01`, end: lastDayOfMonth(key) };
-  const first = Number(paydayIn(key).slice(8)) >= 15 ? addMonths(key, -1) : key;
+  const first = paidForNext() ? addMonths(key, -1) : key;
   return { start: paydayIn(first), end: shiftDays(paydayIn(addMonths(first, 1)), -1) };
 }
 export const inPeriod = (iso, key) => { const r = periodRange(key); return iso >= r.start && iso <= r.end; };

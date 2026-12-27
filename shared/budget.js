@@ -1,5 +1,7 @@
-import { dueDatesInMonth } from "./bills.js";
+import { dueDatesInMonth, nextDue } from "./bills.js";
 import { sum } from "./format.js";
+import { billFromPot, isSavedFor, setAsides } from "./frompot.js";
+import { periodRange } from "./paydays.js";
 
 export const OUT = ["needs", "wants", "savings"];
 const NO_SHARE = () => 1;
@@ -17,9 +19,16 @@ export const billGroup = (b) => b.grp || (b.category === "subscription" ? "wants
 
 // Whatever is actually due in the month, so a yearly bill only lands in its own. Bills are fixed costs: planned and actual are the
 // same, unless the weekly check-in says one cost something else or didn't come out.
+// A yearly bill paid from a pot counts as what's put aside for it each month: `bill` then has that amount, `of` is the bill itself
+// and `due` is when it's next paid.
 export function monthBills(db, visible, key, weight = NO_SHARE) {
-  const items = visible(db.bills).filter((b) => b.active)
-    .flatMap((b) => dueDatesInMonth(b, key).map((date) => ({ bill: b, date, payment: paymentFor(db, b.id, date) })))
+  const aside = setAsides(db, key), { start } = periodRange(key);
+  const items = visible(db.bills).filter((b) => b.active).flatMap((b) => {
+    const dates = dueDatesInMonth(b, key).map((date) => ({ bill: b, date, payment: paymentFor(db, b.id, date) }));
+    if (!isSavedFor(b)) return dates;
+    const own = dates.filter((i) => !billFromPot(db, b, i.date));
+    return aside.has(b.id) ? [...own, { bill: { ...b, amount: aside.get(b.id) }, date: start, of: b, due: nextDue(b, start) }] : own;
+  })
     .sort((a, b) => a.date.localeCompare(b.date));
   return {
     items,
@@ -108,15 +117,4 @@ export function weeklyPots(db, key, filter = (rows) => rows, names = {}) {
     if (pots.filter((x) => x.name === p.name).length > 1 && p.lines.length === 1) p.name += ` (${names[p.lines[0].owner] ?? "Joint"})`;
   }
   return pots;
-}
-
-// A pot's monthly top-up comes from the budget: what this period's lines put into it (a Savings line picks its pot).
-// A pot no line points at keeps its own monthly amount. own_monthly is the pot's own figure, for its edit form.
-export function planPots(db, key) {
-  const lines = db.budget_lines.filter((l) => l.month === key && l.pot_id);
-  return db.pots.map((p) => {
-    const mine = lines.filter((l) => l.pot_id === p.id);
-    const of = (o) => sum(mine.filter((l) => l.owner === o), "planned");
-    return mine.length ? { ...p, own_monthly: p.monthly, monthly: sum(mine, "planned"), monthly_from_budget: true, shares: { a: of("a"), b: of("b"), joint: of("joint") } } : p;
-  });
 }

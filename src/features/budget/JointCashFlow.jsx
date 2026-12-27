@@ -3,6 +3,7 @@ import { Area, AreaChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tool
 import { monthBills, OUT } from "../../../shared/budget.js";
 import { addDays, dateLabel } from "../../../shared/dates.js";
 import { currencySymbol, money, region, sum } from "../../../shared/format.js";
+import { billFromPot, lineFromPot } from "../../../shared/frompot.js";
 import { paydayInPeriod, periodRange } from "../../../shared/paydays.js";
 import { DEFAULT_PAID_FROM, jointCashFlow, jointPlan } from "../../../shared/split.js";
 import { GlowDot, useResolvedColors } from "../../components/charts/parts.jsx";
@@ -24,10 +25,10 @@ export function JointCashFlow({ monthKey: key }) {
   const { start, end } = periodRange(key);
   const buffer = Number(setting("joint-buffer", 0)) || 0;
   const inJoint = (l) => (l.paid_from?.trim() || DEFAULT_PAID_FROM) === DEFAULT_PAID_FROM;
-  const lines = db.budget_lines.filter((l) => l.month === key && l.owner === "joint" && OUT.includes(l.grp) && inJoint(l));
+  const lines = db.budget_lines.filter((l) => l.month === key && l.owner === "joint" && OUT.includes(l.grp) && inJoint(l) && !lineFromPot(db, l));
   const moves = [
     ...["a", "b"].filter((p) => g[p] > 0).map((p) => ({ date: paydayInPeriod(setting("payday", {}), p, key), amount: g[p], label: `${people[p]} pays in` })),
-    ...monthBills(db, (rows) => rows.filter((b) => b.owner === "joint"), key).items
+    ...monthBills(db, (rows) => rows.filter((b) => b.owner === "joint"), key).items.filter((i) => !i.of && !billFromPot(db, i.bill, i.date))
       .map(({ bill, date }) => ({ date, amount: -Number(bill.amount), label: bill.name || "Bill" })),
     ...lines.flatMap((l) => (l.weekly
       ? [0, 7, 14, 21].map((n, i) => ({ date: addDays(start, n), amount: -Number(l.planned) / 4, label: `${l.name || "Weekly"} (week ${i + 1})` }))

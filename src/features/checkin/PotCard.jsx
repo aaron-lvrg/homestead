@@ -8,6 +8,7 @@ import { potPace } from "../../../shared/pots.js";
 import { Amount } from "../../components/Stat.jsx";
 import { Pickable } from "../../components/PickTotal.jsx";
 import { useData } from "../../data.jsx";
+import { usePotName } from "../../hooks/usePotColor.js";
 
 // Logs a spend, or (in "add" mode) money put into the pot outside the plan, e.g. last month's leftover.
 // Added money is stored as a negative spend, so the month's planned budget stays as planned.
@@ -64,6 +65,7 @@ function PacePill({ budget, spends, monthKey: key }) {
 
 export function PotCard({ lines, monthKey: key }) {
   const { db, remove, people, ownerColor } = useData();
+  const potName = usePotName();
   const line = lines[0]; // new spends are logged against the first line; the pot shares them out
   const ids = new Set(lines.map((l) => l.id));
   const planned = sum(lines, "planned");
@@ -91,6 +93,7 @@ export function PotCard({ lines, monthKey: key }) {
                 {l.owner === "joint" ? "Joint" : people[l.owner]} {lines.length > 1 && <span className="tabular-nums">{money(l.planned)}</span>}
               </span>
             ))}
+            {line.pot_id && <span>From {potName(line.pot_id)}</span>}
           </span>
         </div>
         <div className="text-right">

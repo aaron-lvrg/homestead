@@ -33,25 +33,24 @@ export function startWait(pot, today = isoDate()) {
 
 export const TOPUP_NOTE = "Monthly top-up";
 // Money in that isn't this month's saving: what a new pot started with, interest, a corrected balance, last month's leftovers.
-const NOT_A_TOPUP = /^(starting balance$|balance went up$|interest\b|left over from )/i;
+export const NOT_A_TOPUP = /^(starting balance$|balance went up$|interest\b|left over from )/i;
 
-// What one person puts in a month: their own budget lines and any joint ones, or all of a pot that's theirs or joint. No `who` = both of you.
-export function topupFor(pot, who) {
-  if (!who) return pot.monthly;
-  if (pot.shares) return pot.shares[who] + pot.shares.joint;
-  return pot.owner === who || pot.owner === "joint" ? pot.monthly : 0;
+const pence = (n) => Math.round(n * 100) / 100;
+// Pots with money going in this month, from both of you or just `who` (see planPots). Each has `due`, `moved` (already put in, however
+// it was added) and `left`. A person is never asked for more than the pot is short, so money nobody's name is on still counts.
+// For one person, `own` is their part and `either` is joint saving, which either of you can move.
+export function topups(entries, pots, { who, key = monthKey(), today = isoDate() } = {}) {
+  return pots.map((p) => {
+    const saving = startsLater(p, today) ? 0 : Number(p.monthly) || 0, part = (o) => (!saving ? 0 : p.shares ? p.shares[o] : p.owner === o ? saving : 0);
+    const own = who ? pence(part(who) + (p.spending?.[who] ?? 0)) : 0, either = who ? part("joint") : 0;
+    const total = saving + (p.spending?.total ?? 0), due = pence(who ? own + either : total);
+    const put = entries.filter((e) => e.pot_id === p.id && e.amount > 0 && !e.payment_id && !e.spend_id && !e.line_id && inPeriod(e.date, key) && !NOT_A_TOPUP.test(e.note?.trim() ?? ""));
+    const short = total - sum(put, "amount"), mine = sum(put.filter((e) => e.paid_by === who), "amount");
+    const left = Math.max(0, pence(Math.min(who ? due - mine : short, short))), ownLeft = pence(Math.min(left, Math.max(0, own - mine)));
+    return { ...p, due, left, moved: pence(due - left), own, ownLeft, either, eitherLeft: pence(left - ownLeft) };
+  }).filter((p) => p.due > 0);
 }
-
-// Pots still waiting for this month's money, from both of you or just `who`. Each has `due`, `moved` (already put in, however it was
-// added) and `left`. A person is never asked for more than the pot is short, so money nobody's name is on still counts.
-export function pendingTopups(entries, pots, { who, key = monthKey(), today = isoDate() } = {}) {
-  return pots.filter((p) => topupFor(p, who) > 0 && !startsLater(p, today)).map((p) => {
-    const topups = entries.filter((e) => e.pot_id === p.id && e.amount > 0 && inPeriod(e.date, key) && !NOT_A_TOPUP.test(e.note?.trim() ?? ""));
-    const due = topupFor(p, who), short = p.monthly - sum(topups, "amount");
-    const left = Math.round(Math.min(who ? due - sum(topups.filter((e) => e.paid_by === who), "amount") : short, short) * 100) / 100;
-    return { ...p, due, left, moved: Math.round((due - left) * 100) / 100 };
-  }).filter((p) => p.left > 0);
-}
+export const pendingTopups = (...args) => topups(...args).filter((p) => p.left > 0);
 
 export const potBalance = (entries, potId) => sum(entries.filter((e) => e.pot_id === potId), "amount");
 

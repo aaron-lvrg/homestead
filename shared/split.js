@@ -1,6 +1,7 @@
 import { monthBills, OUT } from "./budget.js";
 import { addDays } from "./dates.js";
 import { sum } from "./format.js";
+import { billFromPot, lineFromPot } from "./frompot.js";
 
 // Who moves what into the joint account. mode "equal" = 50/50, "income" = in proportion to income.
 export function jointSplit(total, incomeA, incomeB, mode = "equal") {
@@ -36,11 +37,16 @@ const fundedPlaces = (db, key) => new Set(db.budget_lines
 // How much of a row counts in the budget totals:
 //  - joint costs at a place you pay into (joint bills from the Joint account) count 0, because your
 //    contributions into it are already counted, so nothing is counted twice
+//  - joint costs paid from a pot count at each person's share of it, which is the same as their share of the joint account
 //  - viewing one person, other joint rows count at that person's share; in "Everyone" they count in full
 export function shareWeight(db, setting, owner) {
   const plans = {}, funded = {};
   return (row, key) => {
     if (row.owner !== "joint") return 1;
+    if ("month" in row ? lineFromPot(db, row) : row.pot_id) {
+      if (owner !== "a" && owner !== "b") return 1;
+      return (plans[key] ??= jointPlan(db, setting, key)).share[owner];
+    }
     const place = row.paid_from?.trim() || DEFAULT_PAID_FROM; // bills have no paid_from: the joint account
     if ((funded[key] ??= fundedPlaces(db, key)).has(place)) return 0;
     if (owner !== "a" && owner !== "b") return 1;
@@ -74,7 +80,7 @@ export function jointPlan(db, setting, key) {
     const same = p.items.find((i) => i.name === name);
     if (same) same.amount += amount; else p.items.push({ name, amount });
   };
-  for (const l of lines.filter((l) => OUT.includes(l.grp))) {
+  for (const l of lines.filter((l) => OUT.includes(l.grp) && !(l.owner === "joint" && lineFromPot(db, l)))) { // paid from a pot: see planPots
     if (l.owner === "joint") {
       const place = l.paid_from?.trim() || DEFAULT_PAID_FROM, name = l.name || "Untitled", amount = Number(l.planned);
       cost(place, name, amount);
@@ -82,7 +88,8 @@ export function jointPlan(db, setting, key) {
       else if (amount > 0) at(place).others = true;
     } else if (l.paid_from?.trim()) at(l.paid_from.trim()).contrib[l.owner] += Number(l.planned);
   }
-  for (const { bill } of monthBills(db, (rows) => rows.filter((b) => b.owner === "joint"), key).items) {
+  for (const { bill, date, of } of monthBills(db, (rows) => rows.filter((b) => b.owner === "joint"), key).items) {
+    if (of || billFromPot(db, bill, date)) continue;
     cost(DEFAULT_PAID_FROM, bill.name || "Bill", Number(bill.amount));
     at(DEFAULT_PAID_FROM).bills = true;
   }
@@ -103,7 +110,10 @@ export function jointPlan(db, setting, key) {
       return { ...p, funded, a: t.a, b: t.b, parts: transferParts(p, t), total: t.a + t.b, mode: modeFor(p.name), moved: moved[p.name] || {},
         spare: funded && p.costs > 0 ? t.a + t.b - p.costs : null };
     });
+  const main = groups.find((g) => g.name === DEFAULT_PAID_FROM && g.total > 0), half = jointSplit(1000, incomeA, incomeB, modeFor(DEFAULT_PAID_FROM)).a / 1000;
+  const a = main ? main.a / main.total : half;
   return {
+    share: { a, b: 1 - a }, // of joint costs that aren't in a group, because they're paid from a pot
     costs: sum(groups, "total"), splitSetting, incomeA, incomeB, groups, movedAll: moved,
     allMoved: groups.length > 0 && groups.every((g) => (!g.a || g.moved.a) && (!g.b || g.moved.b)),
   };

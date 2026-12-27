@@ -25,19 +25,22 @@ export function routineNudge(name, daily, set, today = isoDate()) {
 const REMINDERS = { checkin: true, payday: true, routine: true, todos: false, bills: false, backup: true };
 export const wantsReminder = (cfg, owner, kind) => cfg?.[owner]?.[kind] ?? cfg?.[kind] ?? REMINDERS[kind];
 
-// One person's payday message: what they still have to move, the same as Today's to-dos say.
-// groups: from jointPlan. pots: from pendingTopups. A private pot isn't named, because it may be a surprise. planned: is there a budget yet?
-export function paydayNote({ who, key, groups = [], pots = [], planned = true }) {
+// One person's payday message: what they still have to move. list: from paydayList, the same as Today shows.
+// A private pot isn't named and has no amount, because it may be a surprise. planned: is there a budget yet?
+export function paydayNote({ key, list, planned = true }) {
   const title = "🎉 Payday!", month = monthLabel(key);
   if (!planned) return { title, body: `${month} doesn't have a budget yet. Set it up, then move your money.`, path: "/budget" };
-  const joint = groups.filter((g) => g[who] > 0 && !g.moved[who]).map((g) => {
-    const parts = g.parts.filter((p) => p[who] > 0).map((p) => `${price(p[who])} for ${p.name}`);
+  const open = [...list.rows, ...list.joint].filter((r) => r.left > 0);
+  const joint = open.filter((r) => r.kind === "joint").map((r) => {
+    const parts = r.items.map((i) => `${price(i.amount)} for ${i.name}`);
     const and = parts.some((p) => p.includes(" and ")) ? " plus " : " and "; // "bills and everything else plus Food"
-    return `${parts.length ? parts.join(and) : price(g[who])} into ${g.name}`;
+    return `${parts.length ? parts.join(and) : price(r.left)} into ${r.place}`;
   });
-  const saving = pots.map((p) => (p.secret || p.private ? "money into a private pot" : `${price(p.left)} into ${p.name || "a pot"}`));
-  const all = [joint, saving].filter((x) => x.length).map(listOf).join(", and ");
-  return { title, path: "/", body: all ? `Move ${all}.` : `You've already moved everything for ${month}. Nothing to do.` };
+  const hidden = (r) => r.pot?.secret || r.pot?.private;
+  const others = open.filter((r) => r.kind !== "joint").map((r) => (hidden(r) ? "money into a private pot" : `${price(r.left)} into ${r.place}`));
+  const all = [joint, others].filter((x) => x.length).map(listOf).join(", and ");
+  const total = list.left > 0 && !open.some(hidden) ? ` ${price(list.left)} to move` : "";
+  return { title: title + total, path: "/#payday", body: all ? `Move ${all}.` : `You've already moved everything for ${month}. Nothing to do.` };
 }
 
 // The one morning message: to-dos due today or overdue, and bills due tomorrow that aren't ticked off. Null if there are none.

@@ -30,7 +30,7 @@ export function useLeftovers() {
   if (!db.budget_months.some((m) => m.id === key)) return { prev, items: [] }; // start this month first
   const items = weeklyPots(db, prev, undefined, people)
     .map((p) => ({ ...p, lines: p.lines.filter((l) => !l.leftover) }))
-    .filter((p) => p.lines.length && p.left > 0.5);
+    .filter((p) => p.lines.length && p.left > 0.5 && !p.lines.some((l) => l.pot_id)); // what's left of a pot's money is still in the pot
   return { prev, key, items };
 }
 

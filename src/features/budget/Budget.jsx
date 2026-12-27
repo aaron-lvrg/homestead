@@ -6,7 +6,6 @@ import { billGroup, monthBills, monthTotals } from "../../../shared/budget.js";
 import { addMonths, monthLabel } from "../../../shared/dates.js";
 import { money, sum } from "../../../shared/format.js";
 import { isCalendarMonths, monthKey, periodLabel, periodRange } from "../../../shared/paydays.js";
-import { DEFAULT_PAID_FROM } from "../../../shared/split.js";
 import { confirmDelete } from "../../components/ConfirmHost.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { Empty, Section } from "../../components/Section.jsx";
@@ -132,10 +131,6 @@ export default function Budget() {
               <JointCashFlow monthKey={key} />
             </Tabs.Panel>
             <Tabs.Panel id="plan" className="flex flex-col gap-6 p-0 pt-6">
-          <datalist id="paid-from-places">
-            {[...new Set([DEFAULT_PAID_FROM, ...db.budget_lines.map((l) => l.paid_from).filter(Boolean)])].map((p) => <option key={p} value={p} />)}
-          </datalist>
-
           <div ref={lift.box} className="@container flex flex-col gap-6">
           {GROUPS.map((g) => {
             const rows = by(g.id);
@@ -186,7 +181,7 @@ export default function Budget() {
           {editBill && <BillForm editing={editBill} onClose={() => setEditBill(null)} />}
           {billFrom && (
             <BillForm title={`Make ${billFrom.name || "this line"} a bill`} onClose={() => setBillFrom(null)}
-              editing={{ name: billFrom.name, amount: billFrom.planned, owner: billFrom.owner, grp: billFrom.grp,
+              editing={{ name: billFrom.name, amount: billFrom.planned, owner: billFrom.owner, grp: billFrom.grp, pot_id: billFrom.pot_id,
                 category: billFrom.grp === "wants" ? "subscription" : "bill", frequency: "monthly", start_date: periodRange(key).start }}
               onSaved={async () => { await drop("budget_lines", billFrom.id); toast(`${billFrom.name || "The line"} is now in Bills`); }} />
           )}

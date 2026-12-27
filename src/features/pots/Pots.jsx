@@ -50,7 +50,7 @@ export default function Pots() {
         <div className="flex flex-col gap-6">
           <div className="stat-row grid grid-cols-2 lg:grid-cols-3 gap-6">
             <Stat label="Total in pots" value={money(total)} />
-            <Stat label="Going in each month" value={money(sum(pots.filter((p) => !startsLater(p)), "monthly"))} />
+            <Stat label="Going in each month" value={money(sum(pots.map((p) => (startsLater(p) ? 0 : p.monthly) + (p.spending?.total ?? 0))))} />
             <Stat label="Top-ups to confirm" value={pending.length ? String(pending.length) : "None"} hint={pending.length ? "Tick them off once the money has moved" : "All moved this month"} />
           </div>
           {(() => {
@@ -68,7 +68,7 @@ export default function Pots() {
                 )}
                 {pending.length > 0 && (
                   <Section title="This month's top-ups" description="Tick each one off once you've moved the money in your bank">
-                    <TopupList pots={pending} who={who} />
+                    <TopupList pots={pending.filter((p) => !p.locked)} who={who} />
                   </Section>
                 )}
               </div>

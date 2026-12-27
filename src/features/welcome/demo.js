@@ -4,7 +4,7 @@
 import { dueDatesInMonth } from "../../../shared/bills.js";
 import { addDays, addMonths, isoDate } from "../../../shared/dates.js";
 import { listItem, shoppingList } from "../../../shared/food.js";
-import { monthKey } from "../../../shared/paydays.js";
+import { isCalendarMonths, monthKey, paydayInPeriod, periodRange, setPayday } from "../../../shared/paydays.js";
 
 // Runs a few requests at a time: there are hundreds, and one by one takes too long over the internet.
 async function together(jobs, atOnce = 6) {
@@ -18,16 +18,19 @@ const pence = (n) => Math.round(n * 100) / 100;
 // routineDays: how far back the routine is ticked. Short from the welcome screen, because it's a request per tick.
 export async function seedDemo(api, { routineDays = 56 } = {}) {
   const post = (t, row) => api("POST", t, row);
+  const settings = await api("GET", "settings");
+  setPayday(settings.find((s) => s.id === "payday")?.value ?? { day: 1 });
   const today = isoDate();
   const cur = monthKey();
   const M = (n) => addMonths(cur, n);
   const PAST = 11;
   const months = Array.from({ length: PAST }, (_, i) => M(i - PAST)); // oldest first
   const checkedIn = addDays(today, -7);
-  const Y = Number(cur.slice(0, 4));
+  const Y = Number(today.slice(0, 4));
+  // The nth day of budget month m, which can start on a payday
+  const dayOf = (m, n) => { const { start, end } = periodRange(m), d = addDays(start, n - 1); return d < end ? d : end; };
 
   // ---- settings (keeps existing names) ----
-  const settings = await api("GET", "settings");
   const people = settings.find((s) => s.id === "people")?.value ?? { a: "Sam", b: "Alex" };
   // UK-only things (council tax, TV licence, ISAs) only when UK extras are on. No region setting yet = UK, like the app.
   const uk = settings.find((s) => s.id === "region")?.value?.uk ?? true;
@@ -41,6 +44,22 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
   for (const m of months) await setSetting(`joint-${m}`, { a: true, b: true });
   await setSetting(`joint-${cur}`, { a: true });
 
+  // ---- pots that Alex pays things from, for the last three months ----
+  const since = dayOf(M(-3), 1), insurance = 548;
+  // this month's have been moved too, unless payday was in the last few days
+  const paid = isCalendarMonths() ? dayOf(cur, 1) : paydayInPeriod(settings.find((s) => s.id === "payday").value, "b", cur);
+  const moved = [-3, -2, -1, ...(addDays(paid, 4) <= today ? [0] : [])];
+  const due = Array.from({ length: 12 }, (_, i) => i).find((i) => dueDatesInMonth({ start_date: `${Y - 1}-03-02`, frequency: "yearly" }, addMonths(M(-3), i)).length) ?? 11;
+  const paidFrom = {};
+  for (const [name, color, opening, monthly] of [
+    ["Car costs", "brass", pence((insurance * (11 - due)) / 12) + 40, 120 + pence(insurance / 12)], ["Subscriptions", "plum", 0, 45.99], ["Nails", "rose", 0, 35],
+  ]) {
+    const pot = await post("pots", { name, color, owner: "b" });
+    paidFrom[name] = pot.id;
+    if (opening) await post("pot_entries", { pot_id: pot.id, amount: opening, note: "Starting balance", date: since });
+    for (const n of moved) await post("pot_entries", { pot_id: pot.id, amount: monthly, note: "Monthly top-up", date: dayOf(M(n), 1), paid_by: "b" });
+  }
+
   // ---- bills ----
   const bills = [
     [uk ? "Council tax" : "Property tax", 168, "monthly", "04-01", "bill", "joint"],
@@ -53,13 +72,14 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
     ["Video streaming", 12.99, "monthly", "01-20", "subscription", "a"],
     [`${people.a}'s phone`, 18, "monthly", "01-15", "bill", "a"],
     [`${people.b}'s phone`, 22, "monthly", "01-21", "bill", "b"],
-    ["Gym", 35, "monthly", "01-01", "subscription", "b"],
-    ["Car insurance", 548, "yearly", "03-02", "insurance", "b"],
+    ["Gym", 35, "monthly", "01-01", "subscription", "b", "Subscriptions"],
+    ["Audiobooks", 10.99, "monthly", "01-11", "subscription", "b", "Subscriptions"],
+    ["Car insurance", insurance, "yearly", "03-02", "insurance", "b", "Car costs"],
     ["Online shopping membership", 95, "yearly", "12-08", "subscription", "a"],
   ].filter(Boolean);
   const payments = [];
-  for (const [name, amount, frequency, md, category, owner] of bills) {
-    const bill = await post("bills", { name, amount, frequency, start_date: `${Y - 1}-${md}`, category, owner });
+  for (const [name, amount, frequency, md, category, owner, from] of bills) {
+    const bill = await post("bills", { name, amount, frequency, start_date: `${Y - 1}-${md}`, category, owner, ...(from && { pot_id: paidFrom[from], pot_since: since }) });
     // everything due before the last check-in is ticked off. Energy costs more over the winter, and one phone bill ran over
     for (const m of [...months, cur]) for (const due_date of dueDatesInMonth(bill, m)) {
       if (due_date >= checkedIn) continue;
@@ -81,12 +101,12 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
   ]) {
     const pot = await post("pots", { name, target, monthly, color, owner: "joint" });
     pots[name] = pot;
-    if (opening) await post("pot_entries", { pot_id: pot.id, amount: opening, note: "Starting balance", date: `${months[0]}-01` });
-    await together(months.map((m) => () => post("pot_entries", { pot_id: pot.id, amount: monthly, note: "Monthly top-up", date: `${m}-28` })));
+    if (opening) await post("pot_entries", { pot_id: pot.id, amount: opening, note: "Starting balance", date: dayOf(months[0], 1) });
+    await together(months.map((m) => () => post("pot_entries", { pot_id: pot.id, amount: monthly, note: "Monthly top-up", date: dayOf(m, 28) })));
   }
-  await post("pot_entries", { pot_id: pots["Next car"].id, amount: -280, note: "Service and tyres", date: `${M(-2)}-14` });
-  await post("pot_entries", { pot_id: pots[holiday].id, amount: -2150, note: "This year's holiday", date: `${M(-5)}-09` });
-  await post("pot_entries", { pot_id: pots["Emergency fund"].id, amount: 150, note: "Birthday money", date: `${M(-3)}-03` });
+  await post("pot_entries", { pot_id: pots["Next car"].id, amount: -280, note: "Service and tyres", date: dayOf(M(-2), 14) });
+  await post("pot_entries", { pot_id: pots[holiday].id, amount: -2150, note: "This year's holiday", date: dayOf(M(-5), 9) });
+  await post("pot_entries", { pot_id: pots["Emergency fund"].id, amount: 150, note: "Birthday money", date: dayOf(M(-3), 3) });
 
   // ---- accounts with monthly balances ----
   // from the first month to the last, with a wobble either side of a straight line
@@ -105,19 +125,19 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
     ["Car finance", "debt", "b", [7520, 5320, 0], { apr: 0, payment: 220 }],
   ].entries()) {
     const acc = await post("accounts", { name, type, owner, ...extra });
-    await together(grow(from, to, wob, n).map((balance, i) => () => post("account_balances", { account_id: acc.id, balance, date: `${months[i]}-${i ? "28" : "01"}` }))); // the first on the day the pots start
+    await together(grow(from, to, wob, n).map((balance, i) => () => post("account_balances", { account_id: acc.id, balance, date: dayOf(months[i], i ? 28 : 1) }))); // the first on the day the pots start
   }
 
   // ---- budgets: past months with what was spent, this month planned with spends so far ----
   // `ago` is how many months back: a pay rise and more saving from seven months ago, and groceries creeping up
   const planFor = (ago) => [
-    ["income", "Salary", "a", ago > 7 ? 2740 : 2850], ["income", "Salary", "b", 2340],
-    ["needs", "Mortgage", "joint", 1150], ["needs", "Groceries", "joint", ago > 7 ? 420 : ago > 2 ? 440 : 460, true], ["needs", "Petrol", "b", 120], ["needs", "Car finance", "b", 220],
+    ["income", "Salary", "a", ago > 7 ? 2740 : 2850], ["income", "Salary", "b", 2560],
+    ["needs", "Mortgage", "joint", 1150], ["needs", "Groceries", "joint", ago > 7 ? 420 : ago > 2 ? 440 : 460, true, true], ["needs", "Petrol", "b", 120, false, false, "Car costs"], ["needs", "Car finance", "b", 220],
     ["wants", "General spending", "joint", 150, true], ["wants", "Eating out", "joint", 160], ["wants", "Clothes and home", "joint", 140],
-    ["wants", "Hobbies", "a", 60], ["wants", "Hobbies", "b", 60], ["wants", "Pocket money", "a", 200], ["wants", "Pocket money", "b", 200],
+    ["wants", "Hobbies", "a", 60], ["wants", "Hobbies", "b", 25], ["wants", "Nails", "b", 35, false, false, "Nails"], ["wants", "Pocket money", "a", 200], ["wants", "Pocket money", "b", 200],
     ["savings", "Savings pots", "joint", 600], ["savings", `${people.a} ${isa}`, "a", ago > 7 ? 150 : 300], ["savings", `${people.b} ${lisa}`, "b", ago > 4 ? 200 : 250],
   ];
-  const FIXED = new Set(["Mortgage", "Car finance", "Pocket money"]);
+  const FIXED = new Set(["Nails", "Mortgage", "Car finance", "Pocket money"]);
   const monthNotes = { 9: "Boiler serviced. Fine for another year", 7: "Pay rise came through, so more goes into savings from here", 5: "Holiday month: ate out more than usual, worth it", 2: "Service and tyres came out of the car pot", 1: "Started on the Christmas presents" };
   const notes = ["Supermarket", "Market", "Farm shop", "Coffee", "Cinema", "Takeaway", "Present for mum", "Pub"];
 
@@ -127,19 +147,19 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
     const ago = PAST - at, over = ago > 0;
     if (!existingMonths.includes(m)) await post("budget_months", { id: m, ...(monthNotes[ago] && { notes: monthNotes[ago] }) });
     const mine = lines.filter((l) => l.month === m);
-    for (const [n, [grp, name, owner, planned, weekly = false]] of planFor(ago).entries()) {
+    for (const [n, [grp, name, owner, planned, weekly = false, separate = false, from]] of planFor(ago).entries()) {
       const busy = name === "Eating out" && ago === 5 ? 1.7 : 1; // the holiday
       const spent = grp === "income" || grp === "savings" || FIXED.has(name) ? planned : Math.round(planned * busy * (0.8 + wobble(ago * 20 + n) * 0.38));
       const match = mine.find((l) => !l._used && l.grp === grp && l.owner === owner && l.name === name)
         ?? mine.find((l) => l.grp === grp && l.owner === owner && l.planned === 0 && !l._used);
-      const row = { grp, name, owner, planned, weekly, actual: over && !weekly ? spent : null };
+      const row = { grp, name, owner, planned, weekly, separate, pot_id: from && ago <= 3 ? paidFrom[from] : null, actual: over && !weekly ? spent : null };
       let line;
       if (match) { match._used = true; line = match; await api("PATCH", `budget_lines/${match.id}`, row); }
       else line = await post("budget_lines", { month: m, ...row });
       if (!weekly) continue;
       const shops = name === "Groceries" ? 5 : 4;
       for (let i = 0; i < shops; i++) {
-        const date = `${m}-${String(Math.min(28, 3 + i * 7)).padStart(2, "0")}`;
+        const date = dayOf(m, Math.min(28, 3 + i * 7));
         if (date > checkedIn) continue;
         const cost = (x) => (planned / shops) * (0.72 + wobble(ago * 60 + n * 9 + x) * 0.5);
         const topUp = name === "Groceries" && i === 4; // a few days after a main shop, so a small one; the two before it cost more
@@ -151,6 +171,9 @@ export async function seedDemo(api, { routineDays = 56 } = {}) {
     // zero-amount starter lines left over in an existing month get removed
     for (const l of mine.filter((l) => !l._used && l.planned === 0)) await api("DELETE", `budget_lines/${l.id}`);
   }), 4);
+  // what those lines cost came out of their pots in its own month, not today
+  const monthOf = new Map((await api("GET", "budget_lines")).map((l) => [l.id, l.month]));
+  for (const e of (await api("GET", "pot_entries")).filter((x) => x.line_id)) await api("PATCH", `pot_entries/${e.id}`, { date: dayOf(monthOf.get(e.line_id), 24) });
   await setSetting("checkin-last", checkedIn);
 
   // ---- budget lists and goals ----
