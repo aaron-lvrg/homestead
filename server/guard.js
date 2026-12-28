@@ -6,6 +6,7 @@ export const HEADERS = {
   "x-content-type-options": "nosniff",
   "x-frame-options": "SAMEORIGIN",
   "referrer-policy": "same-origin",
+  "permissions-policy": "camera=(), geolocation=(), microphone=()",
 };
 
 // Why a change can't be trusted to come from Homestead's own pages, or null if it can. Without this, any website open in a
@@ -36,6 +37,10 @@ export function clientAddress(req) {
   const last = String(req.headers["x-forwarded-for"] || "").split(",").at(-1).trim();
   return isPrivate && last ? last : direct;
 }
+
+// Who a sign-in proxy says this is, for the allow list. Remote-Email comes with Remote-User (Authelia, Authentik). Next to any
+// other header it could be made up by the caller, as the proxy wouldn't know to replace it.
+export const proxyEmail = (headers, name) => (name === "remote-user" && headers["remote-email"]) || headers[name];
 
 // Text for a header, which can only hold plain letters. Emoji and accents go in encoded (RFC 2047), which ntfy reads back.
 export const headerText = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString("base64")}?=`);

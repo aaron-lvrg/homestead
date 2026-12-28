@@ -22,6 +22,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/auth/") && auth.handler) {
       const bad = badAuthBody(req);
       if (bad) { res.setHeader("connection", "close"); return send(res, bad.code, { error: bad.error }); }
+      res.setHeader("cache-control", "no-store");
       req.headers["x-forwarded-for"] = clientAddress(req); // what the sign-in limit goes by
       return await auth.handler(req, res);
     }
@@ -45,6 +46,7 @@ const server = http.createServer(async (req, res) => {
     if (e.code === 413 || e.code === 400) return send(res, e.code, { error: e.message });
     if (e instanceof SyntaxError) return send(res, 400, { error: "invalid JSON" });
     if (e instanceof URIError) return send(res, 400, { error: "bad address" });
+    if (e.code === "23505") return send(res, 409, { error: "That's already there. It may have just been added on another device" });
     if (e.code?.startsWith?.("22") || e.code?.startsWith?.("23")) return send(res, 400, { error: e.message }); // pg data/constraint errors
     console.error(e);
     send(res, 500, { error: "server error" });

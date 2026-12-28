@@ -280,7 +280,7 @@ export function publicApi({ db, COLS, COL_TYPES, send, readJson, redact, privacy
     if (req.method === "GET" && path === "openapi.json") return send(res, 200, openapi());
     if (!key) return send(res, 401, { error: "Send an API key: Authorization: Bearer lb_... Make one in Settings -> API" });
     if (req.method === "GET" && !path) return send(res, 200, { version: 1, docs: "/api/v1/openapi.json", figures: Object.keys(FIGURES), tables: TABLES.map((t) => `tables/${t}`), key: { name: key.name, scope: key.scope } });
-    if (req.method === "GET" && FIGURES[path]) return send(res, 200, await FIGURES[path](q));
+    if (req.method === "GET" && Object.hasOwn(FIGURES, path)) return send(res, 200, await FIGURES[path](q));
     if (req.method === "GET" && parts[0] === "months" && parts.length === 2) return send(res, 200, await month({ ...q, month: parts[1] }));
 
     const [prefix, table, id] = parts;

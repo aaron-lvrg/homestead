@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { test } from "node:test";
-import { badAuthBody, clientAddress, crossSite, headerText, readText, worthRetrying } from "../server/guard.js";
+import { badAuthBody, clientAddress, crossSite, headerText, proxyEmail, readText, worthRetrying } from "../server/guard.js";
 
 const req = (method, headers = {}, remoteAddress = "127.0.0.1") => ({ method, headers, socket: { remoteAddress } });
 const json = { "content-type": "application/json", "content-length": "5" };
@@ -22,6 +22,12 @@ test("sign-in only takes small bodies with a stated size", () => {
   assert.equal(badAuthBody(req("GET")), null);
   assert.equal(badAuthBody(req("POST", { "content-length": "3000000" })).code, 413);
   assert.equal(badAuthBody(req("POST", { "transfer-encoding": "chunked" })).code, 411);
+});
+
+test("the allow list goes by what the sign-in proxy sent, not an extra Remote-Email", () => {
+  assert.equal(proxyEmail({ "remote-user": "sam", "remote-email": "sam@example.com" }, "remote-user"), "sam@example.com");
+  assert.equal(proxyEmail({ "remote-user": "sam@example.com" }, "remote-user"), "sam@example.com");
+  assert.equal(proxyEmail({ "x-forwarded-email": "bad@example.com", "remote-email": "sam@example.com" }, "x-forwarded-email"), "bad@example.com");
 });
 
 test("a made-up X-Forwarded-For doesn't get around the sign-in limit", () => {

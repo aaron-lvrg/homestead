@@ -33,7 +33,7 @@ async function system(req, res, id) {
   send(res, 405, { error: "method not allowed" });
 }
 
-export async function api(req, res, [table, id]) {
+export async function api(req, res, [table, id, extra]) {
   if (table === "system") return system(req, res, id);
   if (table === "keys") return keys(req, res, id);
   if (table === "ask") return ask.handle(req, res, id);
@@ -52,7 +52,7 @@ export async function api(req, res, [table, id]) {
       return send(res, 403, { error: "Wrong password" });
     }
     a.n = 0;
-    return send(res, 200, { token: makeToken(key) });
+    return send(res, 200, { token: makeToken(key, row.secret) });
   }
   if (table === "notify-test" && req.method === "POST") {
     try { await ntfy(await getSetting("reminders", null), "Homestead", "Test reminder. If you can read this, reminders work."); return send(res, 200, { ok: true }); }
@@ -97,6 +97,8 @@ export async function api(req, res, [table, id]) {
 
   if (req.method === "POST" && !id) { const r = await createRow(table, await readJson(req), p, tab); return send(res, r.code, r.body); }
   if (req.method === "PATCH" && id) { const r = await updateRow(table, id, await readJson(req), p, tab); return send(res, r.code, r.body); }
+  // DELETE /api/pots/<id>/forgotten: a private pot or list can go without its password, but never be seen. Only from the app, not with an API key
+  if (req.method === "DELETE" && extra === "forgotten" && PRIVATE_TABLES.has(table)) p[table].delete(id);
   if (req.method === "DELETE" && id) { const r = await deleteRow(table, id, p, tab); return send(res, r.code, r.body); }
   send(res, 405, { error: "method not allowed" });
 }

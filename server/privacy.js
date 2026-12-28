@@ -3,23 +3,21 @@ import { db, getSetting, putSetting } from "./db.js";
 
 // A list or pot can have its own password, set when it's made. Until a browser unlocks that item with its password,
 // the server only sends a stub { id, owner, private, locked } and refuses changes. Unlocking returns a signed token
-// ("lists:<id>.<expiry>.<mac>") that the browser sends back in the "x-unlock" header.
+// ("lists:<id>.<expiry>.<mac>") that the browser sends back in the "x-unlock" header. It stops working if the password is changed.
 export const HIDDEN_SETTINGS = new Set(["server-secret", "pins", "vapid", "backup-status", "backup-request", "login", "auth-secret", "invite", "ai", "first-account"]);
 export const PRIVATE_TABLES = new Set(["lists", "pots"]);
 let SECRET = await getSetting("server-secret", null);
 if (!SECRET) { SECRET = randomBytes(32).toString("hex"); await putSetting("server-secret", SECRET); }
 
 const TOKEN_MS = 12 * 3600e3;
-const sign = (key, exp) => createHmac("sha256", SECRET).update(`${key}.${exp}`).digest("hex");
-export const makeToken = (key) => { const exp = Date.now() + TOKEN_MS; return `${key}.${exp}.${sign(key, exp)}`; };
+const sign = (key, exp, hash) => createHmac("sha256", SECRET).update(`${key}.${exp}.${hash}`).digest("hex"); // hash: of the item's password
+export const makeToken = (key, hash) => { const exp = Date.now() + TOKEN_MS; return `${key}.${exp}.${sign(key, exp, hash)}`; };
 const same = (x, y) => { const a = Buffer.from(String(x)), b = Buffer.from(String(y)); return a.length === b.length && timingSafeEqual(a, b); };
-function unlockedKeys(req) {
-  const out = new Set();
+function readTokens(req) {
+  const out = new Map(); // "lists:<id>" -> [expiry, mac]
   for (const t of String(req.headers["x-unlock"] || "").split(",")) {
-    const parts = t.trim().split(".");
-    if (parts.length !== 3) continue;
-    const [key, exp, mac] = parts;
-    if (Number(exp) > Date.now() && same(sign(key, exp), mac)) out.add(key);
+    const [key, exp, mac, more] = t.trim().split(".");
+    if (mac && more === undefined && Number(exp) > Date.now()) out.set(key, [exp, mac]);
   }
   return out;
 }
@@ -29,10 +27,11 @@ const goodPassword = (pw) => typeof pw === "string" && pw.length >= 6 && pw.leng
 export const attempts = {}; // "table:id" -> { n, until }: 5 wrong passwords locks that item for 5 minutes
 
 export async function privacy(req) {
-  const open = unlockedKeys(req);
-  const ids = async (t) => new Set((await db.query(`SELECT id::text AS id FROM "${t}" WHERE secret IS NOT NULL`)).rows
-    .map((r) => r.id).filter((rid) => !open.has(`${t}:${rid}`)));
-  return { open, lists: await ids("lists"), pots: await ids("pots") };
+  const tokens = readTokens(req);
+  const isOpen = (key, hash) => { const [exp, mac] = tokens.get(key) ?? []; return !!mac && same(sign(key, exp, hash), mac); };
+  const ids = async (t) => new Set((await db.query(`SELECT id::text AS id, secret FROM "${t}" WHERE secret IS NOT NULL`)).rows
+    .filter((r) => !isOpen(`${t}:${r.id}`, r.secret)).map((r) => r.id));
+  return { lists: await ids("lists"), pots: await ids("pots") };
 }
 
 // What a request may see of each table. The password hash never leaves the server.

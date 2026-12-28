@@ -3,7 +3,7 @@
 //   AUTH_DISABLED=true         no sign-in at all, for a private network
 //   AUTH_SECRET=...            signs the sessions. Made and kept in the database if it isn't set
 //   AUTH_URL=https://...       the address people open the app on (needed for Google/GitHub/OIDC callbacks)
-//   AUTH_ALLOWED_EMAILS=a@x,b@y  only these may sign in, and they don't need an invite
+//   AUTH_ALLOWED_EMAILS=a@x,b@y  only these may sign in. With Google and the like they don't need an invite
 //   AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET, AUTH_GITHUB_ID / AUTH_GITHUB_SECRET
 //   AUTH_OIDC_ISSUER / AUTH_OIDC_ID / AUTH_OIDC_SECRET / AUTH_OIDC_NAME   Authentik, Authelia, Keycloak, Pocket ID...
 //   AUTH_DISABLE_PASSWORD=true  social / OIDC only
@@ -15,6 +15,7 @@ import { APIError } from "better-auth/api";
 import { getMigrations } from "better-auth/db/migration";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import { proxyEmail } from "./guard.js";
 
 // Better Auth's own tables. Kept out of the generic /api/:table CRUD, export and restore.
 export const AUTH_TABLES = ["user", "session", "account", "verification"];
@@ -35,7 +36,7 @@ export async function setupAuth(pool, { secret, required = false } = {}, env = p
       config: async () => ({ enabled: proxy, proxy, password: false, providers: [] }),
       handler: null,
       // proxy mode trusts the header outright; the reverse proxy is the gate
-      allowed: async (req) => !proxy || (!!req.headers[proxyHeader] && emailOk(req.headers["remote-email"] ?? req.headers[proxyHeader])),
+      allowed: async (req) => !proxy || (!!req.headers[proxyHeader] && emailOk(proxyEmail(req.headers, proxyHeader))),
     };
   }
 
@@ -69,6 +70,7 @@ export async function setupAuth(pool, { secret, required = false } = {}, env = p
     trustedOrigins: (request) => { const host = request?.headers.get("host"); return env.AUTH_URL ? [env.AUTH_URL] : host ? [`http://${host}`, `https://${host}`] : []; },
     advanced: { useSecureCookies: /^https:/.test(env.AUTH_URL || "") }, // browsers drop secure cookies on a plain http:// home network
     emailAndPassword: { enabled: password, minPasswordLength: 8 },
+    rateLimit: { enabled: true }, // otherwise it's only on when NODE_ENV is production
     socialProviders,
     session: { expiresIn: 60 * 60 * 24 * 60, cookieCache: { enabled: true, maxAge: 5 * 60 } }, // 60 days, checked against the db every 5 min
     plugins: oidc ? [genericOAuth({ config: [{
@@ -76,9 +78,10 @@ export async function setupAuth(pool, { secret, required = false } = {}, env = p
       discoveryUrl: `${env.AUTH_OIDC_ISSUER.replace(/\/$/, "")}/.well-known/openid-configuration`, scopes: ["openid", "email", "profile"],
     }] })] : [],
     databaseHooks: { user: { create: { before: async (user, ctx) => {
-      if (allowList.length) {
-        if (!emailOk(user.email)) throw new APIError("FORBIDDEN", { message: "This email isn't on this household's list" });
-      } else if ((await count()) === 0) { // two people pressing the button at the same moment: only one of them is first
+      if (!emailOk(user.email)) throw new APIError("FORBIDDEN", { message: "This email isn't on this household's list" });
+      // Google and the like have checked the address is theirs. Nobody checks one typed in with a password, so that needs an invite too
+      if (allowList.length && ctx?.path && !ctx.path.startsWith("/sign-up")) return;
+      if ((await count()) === 0) { // two people pressing the button at the same moment: only one of them is first
         const { rowCount } = await pool.query(`INSERT INTO settings (id, value) VALUES ('first-account', to_jsonb(now())) ON CONFLICT (id)
           DO UPDATE SET value = to_jsonb(now()) WHERE (settings.value #>> '{}')::timestamptz < now() - interval '10 seconds'`);
         if (!rowCount) throw new APIError("FORBIDDEN", { message: "Someone else is making the first account. Try again in a few seconds" });
@@ -94,7 +97,7 @@ export async function setupAuth(pool, { secret, required = false } = {}, env = p
 
   return {
     // setup: nobody has an account yet. open: anyone can get in, because this install is from before sign-in was on
-    config: async () => ({ enabled: await isOn(), open: !(await isOn()), setup: (await count()) === 0, anyone: allowList.length > 0, proxy: false, password, providers: [
+    config: async () => ({ enabled: await isOn(), open: !(await isOn()), setup: (await count()) === 0, anyone: allowList.length > 0 && !password, proxy: false, password, providers: [
       ...Object.keys(socialProviders).map((id) => ({ id, name: id === "google" ? "Google" : "GitHub" })),
       ...(oidc ? [{ id: "oidc", name: env.AUTH_OIDC_NAME || "Single sign-on" }] : []),
     ] }),
