@@ -2,11 +2,23 @@
 
 ## Unreleased
 
-**Changes**
+**Security**
+- If you set `AUTH_ALLOWED_EMAILS` and use passwords, please update. Anyone who knew an email on the list could make that person's account before they did. A password account now needs an invite after the first one, even for an email on the list. Google, GitHub and OIDC sign-ins still don't. Check who has an account under **Settings → Data**.
+- Changing the password on a private pot or list locks it on every device straight away. Before, a device that already had it open could keep seeing it for up to 12 hours.
+- With `AUTH_PROXY_HEADER` set to anything but `Remote-User`, the allowed emails go by that header alone. A made-up `Remote-Email` header could get past them before.
+- Browsers and proxies are told not to keep a copy of your figures, and Homestead's pages can't use the camera, microphone or location.
+- The limit on wrong passwords is always on. Before, running it without Docker could leave it off.
+
+**Features**
 - Changes show up on your other devices by themselves, usually within a second or so. You don't need to refresh to see what the other person has done.
+- Forgotten the password for a private pot or list? You can now delete it from the password box. You won't see what was in it.
 
 **Fixes**
+- When something didn't save, the message was gone in a blink and you could still be told it had worked. It now stays until you close it, forms stay open with what you typed, and trying again doesn't add things twice.
 - With the food shop open on two phones, ticking something on one could untick what the other had just ticked. Ticks made with no signal are now kept, and saved when it's back, as long as the page stays open.
+- Importing a bank CSV counts only the spends that saved, and keeps the rest so you can try them again. It also reads dates like Jan 31, 2026, and skips ones that don't exist.
+- Starting a new month on two devices at once no longer adds every line twice.
+- With a poor signal, one slow save no longer holds up everything after it.
 
 ## 1.3.1 - 2026-12-28
 
