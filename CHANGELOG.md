@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-28
+
 Back up before you update (**Settings → Data → Back up now**): this one adds to the database.
 
 **Changes**
