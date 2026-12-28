@@ -1,4 +1,6 @@
-FROM node:22-alpine AS build
+# Built once, on whatever is doing the building, for every kind of processor: nothing in node_modules is compiled for one.
+# npm under ARM emulation is slow, and sometimes never finishes.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
