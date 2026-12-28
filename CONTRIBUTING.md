@@ -4,7 +4,7 @@ Bug reports and ideas are welcome, as issues. Pull requests can't be merged just
 
 If you're changing your own copy, this is how things are done here:
 
-1. Set it up as in [Development](README.md#development).
+1. Set it up as in [Development](docs/development.md).
 2. Money and date rules live in `shared/`, with tests in `tests/`. Change a rule, change its test.
 3. The look and wording follow [DESIGN.md](DESIGN.md).
 4. A new column is a new `ALTER TABLE … ADD COLUMN IF NOT EXISTS` line in `server/schema.js`. It runs on every start, on every install, so it has to be safe to repeat and must never drop anything.
