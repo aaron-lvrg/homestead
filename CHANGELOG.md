@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Coming from 1.2.1 or older? Back up first (**Settings → Data → Back up now**), because 1.3.0 adds to the database. Its Docker image never came out, so this is the first one with everything in 1.3.0: paying from a pot, one payday list, Transfer separately, the food shop changes and metrics. [Everything that changed](https://github.com/aaron-lvrg/homestead/blob/main/CHANGELOG.md).
+
+**Fixes**
+- Building the Docker image for ARM computers, like a Raspberry Pi, no longer gets stuck.
+
+**Self-hosting**
+- The README is shorter. Settings, backups, the API, Ask and development each have [their own page](https://github.com/aaron-lvrg/homestead/tree/main/docs).
+
 ## 1.3.0 - 2026-12-28
 
 Back up before you update (**Settings → Data → Back up now**): this one adds to the database.
