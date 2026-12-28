@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.2 - 2026-12-28
+
 **Security**
 - If you set `AUTH_ALLOWED_EMAILS` and use passwords, please update. Anyone who knew an email on the list could make that person's account before they did. A password account now needs an invite after the first one, even for an email on the list. Google, GitHub and OIDC sign-ins still don't. Check who has an account under **Settings → Data**.
 - Changing the password on a private pot or list locks it on every device straight away. Before, a device that already had it open could keep seeing it for up to 12 hours.
