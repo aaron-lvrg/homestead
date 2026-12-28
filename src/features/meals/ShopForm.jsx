@@ -41,7 +41,6 @@ export function ShopForm({ spend = {}, shop, onSaved, onClose }) {
       return done(() => update("spends", logged.id, { shop: null, note }));
     }
     const saved = await create("spends", row);
-    if (!saved) throw new Error("not saved"); // keeps the form open; the error is already on screen
     onSaved(saved.id);
     done(() => drop("spends", saved.id));
   };

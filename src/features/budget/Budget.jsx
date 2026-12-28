@@ -29,13 +29,10 @@ import { JointPayments } from "./WhoPays.jsx";
 function MonthNotes({ monthKey: key }) {
   const { db, update } = useData();
   const saved = db.budget_months.find((m) => m.id === key)?.notes || "";
-  const [text, setText] = useDraft(saved);
-  const save = async () => {
-    setText(text.trim());
-    if (text.trim() === saved.trim()) return;
-    await update("budget_months", key, { notes: text.trim() });
+  const [text, setText, save] = useDraft(saved, async (notes) => {
+    await update("budget_months", key, { notes });
     toast.success("Notes saved");
-  };
+  });
   return (
     <Section title="Notes">
       <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={save} rows={3}

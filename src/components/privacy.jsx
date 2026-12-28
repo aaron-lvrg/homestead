@@ -4,6 +4,7 @@ import { Button, Card, Input, Modal } from "@heroui/react";
 import { money0 } from "../../shared/format.js";
 import { useData } from "../data.jsx";
 import { DEMO } from "../demo/demo.js";
+import { confirmDelete } from "./ConfirmHost.jsx";
 import { Dot } from "./Mark.jsx";
 import { Amount } from "./Stat.jsx";
 
@@ -12,7 +13,7 @@ let openUnlock = null;
 const requestUnlock = (item) => (openUnlock ? new Promise((resolve) => openUnlock({ ...item, resolve })) : Promise.resolve(false));
 
 export function UnlockHost() {
-  const { unlock } = useData();
+  const { unlock, remove, people } = useData();
   const [req, setReq] = useState(null);
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
@@ -24,19 +25,26 @@ export function UnlockHost() {
     setBusy(true);
     try { await unlock(req.table, req.id, pw); close(true); } catch (x) { setErr(x.message); setPw(""); } finally { setBusy(false); }
   };
+  const kind = req?.table === "pots" ? "pot" : "list";
+  const forgotten = async () => {
+    const { table, id, owner } = req, name = `${people[owner] ? `${people[owner]}'s` : "the"} private ${kind}`;
+    close(false);
+    if (await confirmDelete(`Delete ${name}?`, `Everything in it goes, for both of you, without you seeing what it was.`)) remove(table, id, name);
+  };
   return (
     <Modal>
       <Modal.Backdrop isOpen={!!req} onOpenChange={(o) => !o && close(false)}>
         <Modal.Container>
           <Modal.Dialog className="sm:max-w-sm">
             <Modal.CloseTrigger />
-            <Modal.Header><Modal.Heading>Private {req?.table === "pots" ? "pot" : "list"}</Modal.Heading></Modal.Header>
+            <Modal.Header><Modal.Heading>Private {kind}</Modal.Heading></Modal.Header>
             <Modal.Body>
               <form id="unlock-form" onSubmit={submit} className="flex flex-col gap-2">
                 <Input aria-label="Password" placeholder="Password" type="password" autoComplete="off" autoFocus
                   value={pw} onChange={(e) => setPw(e.target.value)} />
                 {err && <p className="text-sm text-danger">{err}</p>}
                 <p className="text-xs text-muted">Stays open on this device until you close the tab or press Lock</p>
+                <p className="text-xs text-muted">Forgotten it? The password can't be reset here, but you can <button type="button" onClick={forgotten} className="underline underline-offset-2 text-danger cursor-pointer">delete this {kind}</button></p>
               </form>
             </Modal.Body>
             <Modal.Footer>

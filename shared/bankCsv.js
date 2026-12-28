@@ -1,4 +1,4 @@
-import { daysBetween, pad } from "./dates.js";
+import { daysBetween, isoDate } from "./dates.js";
 
 // Plain CSV with quotes; the delimiter (comma, semicolon or tab) is guessed from the header line.
 export function parseCsv(text) {
@@ -40,24 +40,25 @@ export function parseAmount(s) {
   return neg ? -n : n;
 }
 
-// "2026-01-31", "31/01/2026", "01/31/2026", "31.01.26", "31 Jan 2026" -> "2026-01-31" (null if unknown).
+// "2026-01-31", "31/01/2026", "01/31/2026", "31.01.26", "31 Jan 2026", "Jan 31, 2026" -> "2026-01-31" (null if unknown, or not a real date).
 // Day/month order: whichever the numbers prove, otherwise month-first only when `monthFirst` (US-style locales).
+const real = (y, mo, d) => { const t = new Date(y, mo - 1, d, 12); return t.getMonth() === mo - 1 && t.getDate() === d ? isoDate(t) : null; };
 export function parseDate(s, monthFirst = false) {
   const t = String(s ?? "").trim();
   let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
-  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  if (m) return real(...m.slice(1).map(Number));
   m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
   if (m) {
     let [, a, b, y] = m.map(Number);
     if (y < 100) y += 2000;
     const [d, mo] = a > 12 ? [a, b] : b > 12 ? [b, a] : monthFirst ? [b, a] : [a, b];
-    return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(mo)}-${pad(d)}` : null;
+    return real(y, mo, d);
   }
-  m = t.match(/^(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -](\d{2,4})/);
+  m = t.match(/^(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -](\d{2,4})/) ?? t.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})/)?.map((x, i, all) => [x, all[2], all[1], x][i]);
   if (m) {
     const mo = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[2].toLowerCase()) + 1;
     const y = Number(m[3]) < 100 ? Number(m[3]) + 2000 : Number(m[3]);
-    return mo ? `${y}-${pad(mo)}-${pad(m[1])}` : null;
+    return mo ? real(y, mo, Number(m[1])) : null;
   }
   return null;
 }

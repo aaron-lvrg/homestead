@@ -98,7 +98,7 @@ export default function Todos() {
     const t = title.trim();
     if (!t) return;
     setTitle("");
-    await create("todos", { title: t, owner: owner === "a" || owner === "b" ? owner : "joint" });
+    await create("todos", { title: t, owner: owner === "a" || owner === "b" ? owner : "joint" }).catch(() => setTitle(t));
   };
   const save = async (v) => {
     const data = { title: v.title, notes: v.notes, owner: v.owner, due: v.due || null };

@@ -63,14 +63,14 @@ export default function Accounts() {
       return saveBalance({ create, update }, ed.editing.id, bal(ed.editing), { balance, how });
     }
     const acc = await create("accounts", { ...data, sort: arranged ? Math.max(...db.accounts.map((a) => a.sort)) + 1 : 0 });
-    if (!acc) return;
-    await create("account_balances", { account_id: acc.id, balance: opening, date: isoDate() });
+    await create("account_balances", { account_id: acc.id, balance: opening, date: isoDate() }).catch(() => {}); // the account is in: trying the form again would add it twice
     if (inNetWorthView(acc, "everything") && !inNetWorthView(acc, "savings")) setView({ view: "everything" }); // so you see what you just added
   };
 
   const saveBalances = async ({ date, ...v }) => {
     for (const a of accounts) {
-      const raw = v[a.id];
+      const raw = v[a.id], last = bal(a);
+      if (last?.date === date && last.paid == null && Number(last.balance) === Number(raw)) continue; // went in on an earlier try
       if (raw !== "" && raw != null) await create("account_balances", { account_id: a.id, balance: Number(raw), date });
     }
   };

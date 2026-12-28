@@ -28,10 +28,12 @@ export function ImportCsv({ monthKey: key, groups }) {
   };
   const save = async () => {
     setBusy(true);
-    let n = 0;
-    for (const r of rows) if (r.to) { await create("spends", { line_id: r.to, date: r.date, amount: r.amount, note: r.note }); n++; }
-    setBusy(false); setRows(null);
-    setMsg(`Added ${n} spend${n === 1 ? "" : "s"}`);
+    const added = new Set();
+    try { for (const r of picked) { await create("spends", { line_id: r.to, date: r.date, amount: r.amount, note: r.note }); added.add(r); } } catch { /* it has said why */ }
+    const left = picked.length - added.size;
+    setBusy(false);
+    setRows(left ? rows.filter((r) => !added.has(r)) : null);
+    setMsg(`Added ${added.size} spend${added.size === 1 ? "" : "s"}${left ? `. The other ${left} didn't save and ${left === 1 ? "is" : "are"} still here to try again` : ""}`);
   };
   const picked = rows?.filter((r) => r.to) ?? [];
   return (

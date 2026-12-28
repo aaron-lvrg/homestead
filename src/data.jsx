@@ -29,7 +29,8 @@ const writeTokens = (t) => { TOKENS = t; };
 async function request(method, url, body) {
   const headers = { "x-unlock": Object.values(readTokens()).join(","), "x-tab": TAB };
   if (body) headers["content-type"] = "application/json";
-  const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20e3) }); // with poor signal a request can hang for minutes, and everything after it waits
   if (r.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
   if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || `Request failed (${r.status})`), { status: r.status });
   return r.status === 204 ? null : r.json();
@@ -41,6 +42,14 @@ const withWeek = (settings, changes) => {
   return [...settings.filter((s) => s.id !== "meal-week"), { ...week, value: changes.reduce(changeWeek, week.value) }];
 };
 
+// A save that didn't work is said in a toast that stays until it's closed, or in the form it came from (see FormModal).
+const NO_ANSWER = "That may not have saved, as the server didn't answer. Check your connection and try again";
+let failure = null; // { id, at }
+const failureText = (e) => (e.status ? e.message : NO_ANSWER);
+export const clearFailure = () => { if (failure) toast.close(failure.id); failure = null; };
+const showFailure = (e) => { clearFailure(); failure = { id: toast.danger(failureText(e), { timeout: 0, actionProps: { children: "OK", variant: "secondary", onPress: clearFailure } }), at: Date.now() }; };
+const told = new WeakSet(); // these errors have been shown, so a button that doesn't catch one is fine
+
 const readLocal = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const writeLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
@@ -50,6 +59,7 @@ const UNDO_MS = 6000;
 const pendingDeletes = new Map(); // "table/id" -> { url, commit }
 const isPending = (t, id) => pendingDeletes.has(`${t}/${id}`);
 if (typeof window !== "undefined") {
+  window.addEventListener("unhandledrejection", (e) => { if (e.reason instanceof Error && told.has(e.reason)) e.preventDefault(); });
   window.addEventListener("pagehide", () => {
     for (const { url } of pendingDeletes.values()) fetch(url, { method: "DELETE", keepalive: true, headers: { "x-unlock": Object.values(readTokens()).join(",") } });
     pendingDeletes.clear();
@@ -58,7 +68,7 @@ if (typeof window !== "undefined") {
 
 export function DataProvider({ children }) {
   const [db, setDb] = useState(null);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // no connection. Goes once there is one
   const [unlocked, setUnlocked] = useState({});
   const [owner, setOwnerState] = useState(() => { const o = readLocal("owner-filter", "all"); return o === "a" || o === "b" ? o : "all"; });
 
@@ -80,7 +90,7 @@ export function DataProvider({ children }) {
     const call = (method, url, body) => (method === "GET" ? request(method, url, body) : loader.save(() => request(method, url, body)));
     const queue = createQueue({ send: (change) => call("POST", "/api/week", change), onSent: load,
       onStuck: () => setError("No connection. Keep this page open and your shopping list changes will be saved when it's back"),
-      onRefused: (e) => { setError(e.message); load(); } });
+      onRefused: (e) => { showFailure(e); load(); } });
     return { load, call, week: queue, tokensChanged: loader.stale };
   });
 
@@ -92,13 +102,22 @@ export function DataProvider({ children }) {
     return () => { document.removeEventListener("visibilitychange", onFocus); stop(); };
   }, [load]);
 
+  // A save that fails says so, puts the screen right and throws, so whatever was meant to come after it doesn't happen.
   const guard = (fn) => async (...args) => {
-    try { return await fn(...args); } catch (e) { setError(e.message); load(); }
+    if (failure && Date.now() - failure.at > 1000) clearFailure(); // trying again
+    try { return await fn(...args); } catch (e) {
+      showFailure(e);
+      load();
+      const shown = new Error(failureText(e));
+      told.add(shown);
+      throw shown;
+    }
   };
 
   // Ticking a bill that pays off a debt changes that account's balances on the server, and so can typing one in: fetch them again.
-  // Paying for something from a pot does the same to the pot.
-  const refreshLinked = async (t) => {
+  // Paying for something from a pot does the same to the pot. The save itself has worked by now, so this never fails it.
+  const refreshLinked = (t) => fetchLinked(t).catch(load);
+  const fetchLinked = async (t) => {
     if (["bill_payments", "spends", "budget_lines"].includes(t) && [...(db?.bills ?? []), ...(db?.budget_lines ?? []).filter((l) => l.grp !== "savings")].some((r) => r.pot_id)) {
       const entries = await call("GET", "/api/pot_entries");
       setDb((d) => ({ ...d, pot_entries: entries.filter((r) => !isPending("pot_entries", r.id)) }));
@@ -134,12 +153,12 @@ export function DataProvider({ children }) {
     remove: async (t, id, label) => {
       const row = db?.[t]?.find((r) => r.id === id);
       const key = `${t}/${id}`;
-      const url = `/api/${t}/${encodeURIComponent(id)}`;
+      const url = `/api/${t}/${encodeURIComponent(id)}${row?.locked ? "/forgotten" : ""}`;
       setDb((d) => ({ ...d, [t]: d[t].filter((r) => r.id !== id) }));
       const commit = async () => {
         if (!pendingDeletes.has(key)) return;
         pendingDeletes.delete(key);
-        try { await call("DELETE", url); } catch (e) { setError(e.message); }
+        try { await call("DELETE", url); } catch (e) { if (e.status !== 404) showFailure(e); } // 404: the other person got there first
         load(); // picks up rows removed by ON DELETE CASCADE
       };
       pendingDeletes.set(key, { url, commit });

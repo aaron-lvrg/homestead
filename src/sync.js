@@ -37,7 +37,13 @@ export function createQueue({ send, onStuck, onSent, onRefused, retry = 5000 }) 
     try {
       while (waiting.length) {
         try { await send(waiting[0]); } catch (e) {
-          if (!e.status || e.status >= 500) { stuck = true; onStuck(); timer = setTimeout(flush, retry); return; }
+          if (!e.status || e.status >= 500) {
+            waiting[0] = { ...waiting[0], again: true }; // it may have got there, with only the answer lost
+            stuck = true;
+            onStuck();
+            timer = setTimeout(flush, retry);
+            return;
+          }
           waiting.shift();
           onRefused(e);
           continue;

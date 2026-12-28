@@ -25,14 +25,15 @@ export function weekList({ extras = [], removed = [] }, meals) {
 
 // A change to this week's plan (the "meal-week" setting) says only what's different, so two phones ticking at once both count:
 // { set: { ids: [...] }, drop: { got: ["milk"] }, add: { got: ["eggs"] } }, done in that order. Anything else in it is ignored.
+// again: it's being sent a second time, so a one-off that's already there isn't added twice.
 const WEEK_LISTS = ["ids", "pinned", "got", "extras", "removed", "shops"];
-export function changeWeek(plan, { set, drop, add } = {}) {
+export function changeWeek(plan, { set, drop, add, again } = {}) {
   const next = { ...plan }, counts = set?.counts;
   for (const k of WEEK_LISTS) {
     if (Array.isArray(set?.[k])) next[k] = texts(set[k]);
     const gone = new Set(texts(drop?.[k])), more = texts(add?.[k]);
     if (gone.size) next[k] = texts(next[k]).filter((x) => !gone.has(x));
-    if (more.length) next[k] = k === "extras" ? [...texts(next[k]), ...more] : [...new Set([...texts(next[k]), ...more])]; // the same one-off twice means two of them
+    if (more.length) next[k] = k === "extras" && !again ? [...texts(next[k]), ...more] : [...new Set([...texts(next[k]), ...more])]; // the same one-off twice means two of them
   }
   if (counts && typeof counts === "object") next.counts = { ...next.counts, ...Object.fromEntries(Object.entries(counts).filter(([, n]) => Number.isInteger(n) && n >= 0)) };
   return next;

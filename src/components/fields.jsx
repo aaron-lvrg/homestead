@@ -28,12 +28,21 @@ export function CommitInput({ value, onCommit, type = "text", label, className =
   );
 }
 
-// Text in a box that's saved when you leave it. Follows the saved copy when the other person changes it, unless you've typed something.
-export function useDraft(saved) {
+// Text in a box that's saved when you leave it. Follows the saved copy when the other person changes it, unless you've typed
+// something or yours didn't save.
+export function useDraft(saved, save) {
   const [text, setText] = useState(saved);
   const [was, setWas] = useState(saved);
-  if (was !== saved) { setWas(saved); if (text === was) setText(saved); }
-  return [text, setText];
+  const [unsaved, setUnsaved] = useState(false);
+  if (was !== saved) { setWas(saved); if (text === was && !unsaved) setText(saved); }
+  const commit = async () => {
+    const next = text.trim();
+    setText(next);
+    if (next === saved.trim() && !unsaved) return;
+    setUnsaved(false);
+    try { await save(next); } catch { setUnsaved(true); }
+  };
+  return [text, setText, commit];
 }
 
 // options: [{ id, label, color }]. A color puts a dot before the label.

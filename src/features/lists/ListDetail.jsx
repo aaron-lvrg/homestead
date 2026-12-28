@@ -70,7 +70,7 @@ function AddRow({ listId }) {
     e.preventDefault();
     if (!v.name.trim()) return;
     create("list_items", { list_id: listId, name: v.name.trim(), quantity: Math.max(1, Math.round(Number(v.quantity) || 1)),
-      price: Number(v.price) || 0, notes: v.notes.trim() });
+      price: Number(v.price) || 0, notes: v.notes.trim() }).catch(() => setV(v));
     setV(blank);
     e.currentTarget.querySelector("input")?.focus();
   };

@@ -135,7 +135,7 @@ export function BillForm({ editing, onClose, onSaved, title }) {
   const debts = db.accounts.filter((a) => isDebt(a.type) && (!a.archived || a.id === editing.debt_id));
   const save = async (v) => {
     if (editing.id) await update("bills", editing.id, v);
-    else { const bill = await create("bills", v); if (bill) await onSaved?.(bill); }
+    else { const bill = await create("bills", v); await onSaved?.(bill)?.catch(() => {}); } // the bill is in: trying the form again would add it twice
   };
   return (
     <FormModal isOpen onClose={onClose} title={title || (editing.id ? "Edit bill" : "Add bill")} numbers={["amount"]}

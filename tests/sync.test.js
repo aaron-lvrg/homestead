@@ -15,6 +15,7 @@ test("two phones changing the week at once both count", () => {
   assert.deepEqual(changeWeek(changeWeek(week, a), a).got, ["milk", "eggs"]); // sent twice, ticked once
   assert.deepEqual(week.got, ["milk"]);
   assert.deepEqual(changeWeek(week, { add: { extras: ["Candles"] } }).extras, ["Candles", "Candles"]); // typed in twice: two of them
+  assert.deepEqual(changeWeek(week, { add: { extras: ["Candles"] }, again: true }).extras, ["Candles"]); // sent twice: still one
   assert.deepEqual(changeWeek(week, { set: { got: [], counts: { lunch: 3 } } }), { ids: ["m1"], got: [], extras: ["Candles"], count: 5, counts: { lunch: 3 } });
 });
 
@@ -70,14 +71,12 @@ test("ticks with no signal are kept, and sent in order when it's back", async ()
   let signal = false;
   const sent = [], said = [];
   const queue = createQueue({ retry: 5, onStuck: () => said.push("stuck"), onSent: () => said.push("sent"), onRefused: () => said.push("refused"),
-    send: async (c) => { if (!signal) throw new TypeError("Failed to fetch"); if (c === "bad") throw Object.assign(new Error("no"), { status: 400 }); sent.push(c); } });
-  await queue.add("milk");
-  await queue.add("bad");
-  await queue.add("eggs");
-  assert.deepEqual(queue.waiting, ["milk", "bad", "eggs"]);
+    send: async (c) => { if (!signal) throw new TypeError("Failed to fetch"); if (c.what === "bad") throw Object.assign(new Error("no"), { status: 400 }); sent.push(c); } });
+  for (const what of ["milk", "bad", "eggs"]) await queue.add({ what });
+  assert.deepEqual(queue.waiting.map((c) => c.what), ["milk", "bad", "eggs"]);
   signal = true;
   await new Promise((r) => setTimeout(r, 40));
-  assert.deepEqual(sent, ["milk", "eggs"]);
+  assert.deepEqual(sent, [{ what: "milk", again: true }, { what: "eggs" }]);
   assert.deepEqual(queue.waiting, []);
   assert.deepEqual(said.slice(-2), ["refused", "sent"]);
 });

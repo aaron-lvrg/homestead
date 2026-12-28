@@ -15,7 +15,7 @@ export function ListForm({ editing, onClose, onSaved }) {
   const save = async (v) => {
     const data = privateValues({ ...v, pot_id: v.pot_id || null, archived: v.archived === "yes" });
     if (editing.id) await update("lists", editing.id, data);
-    else { const row = await create("lists", data); if (row) onSaved?.(row); }
+    else onSaved?.(await create("lists", data));
   };
   return (
     <FormModal isOpen onClose={onClose} title={editing.id ? "Edit list" : "New list"} numbers={["budget"]} onSubmit={save}

@@ -9,6 +9,8 @@ test("bank CSV import", () => {
   assert.equal(parseAmount("(12.00)"), -12);
   assert.ok(Number.isNaN(parseAmount("")));
   assert.equal(parseDate("31/01/2026"), "2026-01-31");
+  assert.equal(parseDate("Jan 31, 2026"), "2026-01-31");
+  for (const bad of ["31/02/2026", "2026-13-01", "32 Jan 2026", "Foo 1, 2026"]) assert.equal(parseDate(bad), null);
   assert.equal(parseDate("02/03/2026"), "2026-03-02");
   assert.equal(parseDate("02/03/2026", true), "2026-02-03");
   assert.equal(parseDate("2026-01-05T10:00"), "2026-01-05");

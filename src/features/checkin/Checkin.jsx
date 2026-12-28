@@ -44,8 +44,8 @@ export default function Checkin() {
   const addWeeklyLine = (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
-    create("budget_lines", { month: key, grp: "wants", name: f.name, owner: "joint", planned: Number(f.planned) || 0, weekly: true });
-    e.currentTarget.reset();
+    const form = e.currentTarget;
+    create("budget_lines", { month: key, grp: "wants", name: f.name, owner: "joint", planned: Number(f.planned) || 0, weekly: true }).then(() => form.reset(), () => {});
   };
 
   return (

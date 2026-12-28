@@ -32,14 +32,8 @@ function usePlan() {
 function Staples({ staples }) {
   const { create, update } = useData();
   const [first] = staples; // one staples row; older extra ones still count on the list
-  const [text, setText] = useDraft(first?.ingredients ?? "");
-  const save = () => {
-    const ingredients = text.trim();
-    setText(ingredients);
-    if (ingredients === (first?.ingredients ?? "")) return;
-    if (first) update("meals", first.id, { ingredients });
-    else create("meals", { name: "Every week", ingredients, always: true });
-  };
+  const [text, setText, save] = useDraft(first?.ingredients ?? "", (ingredients) => (first
+    ? update("meals", first.id, { ingredients }) : create("meals", { name: "Every week", ingredients, always: true })));
   return (
     <Card className="section p-4 sm:p-6 gap-3">
       <div className="flex flex-col gap-0.5">

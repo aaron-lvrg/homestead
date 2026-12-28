@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Plus } from "@gravity-ui/icons";
 import { Button, Input } from "@heroui/react";
 import { PALETTE } from "../../../shared/colors.js";
@@ -15,7 +15,13 @@ const labelOf = (p) => (p.locked ? "Private pot" : p.name || "Untitled pot");
 // What the forms save: the pot picked, a new one made on the spot, or null for the account
 export function useNewPot() {
   const { db, create } = useData();
-  const make = async (name, owner) => (await create("pots", { name: name.trim(), owner, color: PALETTE[db.pots.length % PALETTE.length].id }))?.id ?? null;
+  const last = useRef(null); // if saving the form fails after this, trying again uses the same pot
+  const make = async (name, owner) => {
+    const made = last.current;
+    if (made && made.name === name.trim() && made.owner === owner && db.pots.some((p) => p.id === made.id)) return made.id;
+    last.current = await create("pots", { name: name.trim(), owner, color: PALETTE[db.pots.length % PALETTE.length].id });
+    return last.current.id;
+  };
   const potFrom = ({ pot_id, new_pot }, owner) => (pot_id === NEW ? make(new_pot, owner) : pot_id || null);
   return { make, potFrom };
 }
@@ -43,7 +49,7 @@ export function PaidFromModal({ line, onClose }) {
   const pots = potsFor(db.pots, line.owner, line.pot_id);
   const [adding, setAdding] = useState(!pots.length);
   const id = useId();
-  const choose = async (pot_id) => { await update("budget_lines", line.id, { pot_id }); onClose(); };
+  const choose = (pot_id) => update("budget_lines", line.id, { pot_id }).finally(onClose);
   const row = "w-full min-h-11 flex items-center gap-3 px-2 rounded-lg text-sm text-left";
   const what = (p) => (<>
     <Dot color={colorOf(p)} />
@@ -52,7 +58,7 @@ export function PaidFromModal({ line, onClose }) {
   </>);
   return (
     <FormModal isOpen onClose={onClose} title={`Pay ${line.name || "this line"} from a pot`} submitLabel={adding ? "Add pot" : null}
-      onSubmit={async ({ name }) => { const made = await make(name, line.owner); if (made) await update("budget_lines", line.id, { pot_id: made }); }}>
+      onSubmit={async ({ name }) => { await update("budget_lines", line.id, { pot_id: await make(name, line.owner) }); }}>
       <ul className="flex flex-col">
         {pots.map((p) => (
           <li key={p.id}>

@@ -37,7 +37,8 @@ export function useLeftovers() {
 export function LeftoverActions({ item, prev, monthKeyNow: key }) {
   const { db, create, update } = useData();
   const colorOf = usePotColor();
-  const mark = (how) => Promise.all(item.lines.map((l) => update("budget_lines", l.id, { leftover: how })));
+  const markLine = (l, leftover) => update("budget_lines", l.id, { leftover });
+  const mark = (how) => Promise.all(item.lines.map((l) => markLine(l, how)));
   const rollOver = async () => {
     for (const l of item.lines) {
       const share = item.planned > 0 ? (l.planned / item.planned) * item.left : item.left / item.lines.length;
@@ -46,8 +47,8 @@ export function LeftoverActions({ item, prev, monthKeyNow: key }) {
         && (l.paid_from?.trim() ? x.paid_from?.trim() === l.paid_from.trim() && x.name === l.name : x.name === l.name));
       if (same) await update("budget_lines", same.id, { planned: Math.round((Number(same.planned) + amount) * 100) / 100 });
       else await create("budget_lines", { month: key, grp: l.grp, name: l.name, owner: l.owner, planned: amount, weekly: true, paid_from: l.paid_from, separate: l.separate });
+      await markLine(l, "rolled"); // one at a time, so trying again after a failure doesn't roll any twice
     }
-    await mark("rolled");
     toast.success(`${money(item.left)} rolled into ${monthLabel(key, true)}'s ${item.name}`);
   };
   const toPot = async (pot) => {

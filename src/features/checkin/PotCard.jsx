@@ -23,7 +23,8 @@ function AddSpend({ lineId, monthKey: key }) {
     e.preventDefault();
     const n = Number(amount);
     if (!(n > 0)) return;
-    create("spends", { line_id: lineId, amount: adding ? -n : n, note: note.trim() || (adding ? "Money added" : ""), date });
+    create("spends", { line_id: lineId, amount: adding ? -n : n, note: note.trim() || (adding ? "Money added" : ""), date })
+      .catch(() => { setAmount(amount); setNote(note); setAdding(adding); });
     setAmount(""); setNote(""); setAdding(false);
     e.currentTarget.querySelector("input")?.focus();
   };
