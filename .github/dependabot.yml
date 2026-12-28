@@ -1,0 +1,16 @@
+# Once a week: one pull request for npm packages, one for GitHub Actions. Big npm version jumps come on their own.
+# The Docker images aren't here: they're pinned to a major version (Node 22, Postgres 17), and each build gets the newest of that.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      npm:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: ["*"]
