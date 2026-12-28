@@ -4,6 +4,7 @@ import { keyFor } from "./api-keys.js";
 import { db, setup } from "./db.js";
 import { badAuthBody, clientAddress, crossSite, HEADERS } from "./guard.js";
 import { send } from "./http.js";
+import { endLive } from "./live.js";
 import { metricsAccess, metricsText } from "./metrics.js";
 import { checkReminders } from "./reminders.js";
 import { api } from "./routes.js";
@@ -55,5 +56,6 @@ server.listen(process.env.PORT || 3000, () => console.log("listening on", proces
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => {
   setTimeout(() => process.exit(0), 5000).unref();
   server.close(() => db.end().finally(() => process.exit(0)));
+  endLive();
   server.closeIdleConnections();
 });

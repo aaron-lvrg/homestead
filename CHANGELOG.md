@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Changes**
+- Changes show up on your other devices by themselves, usually within a second or so. You don't need to refresh to see what the other person has done.
+
+**Fixes**
+- With the food shop open on two phones, ticking something on one could untick what the other had just ticked. Ticks made with no signal are now kept, and saved when it's back, as long as the page stays open.
+
 ## 1.3.1 - 2026-12-28
 
 Coming from 1.2.1 or older? Back up first (**Settings → Data → Back up now**), because 1.3.0 adds to the database. Its Docker image never came out, so this is the first one with everything in 1.3.0: paying from a pot, one payday list, Transfer separately, the food shop changes and metrics. [Everything that changed](https://github.com/aaron-lvrg/homestead/blob/main/CHANGELOG.md).

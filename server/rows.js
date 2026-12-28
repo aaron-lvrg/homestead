@@ -1,8 +1,10 @@
 import { rowProblem } from "../shared/accounts.js";
 import { isoDate } from "../shared/dates.js";
 import { debtBalances, debtProblem } from "../shared/debts.js";
+import { changeWeek } from "../shared/food.js";
 import { LINK_OF, LINKS, potEntryFor, wasCounted } from "../shared/frompot.js";
 import { COLS, db } from "./db.js";
+import { changed } from "./live.js";
 import { applyPassword, mayWrite, redact } from "./privacy.js";
 
 function clean(table, body) {
@@ -97,9 +99,9 @@ async function saveRow(table, id, run) {
   } finally { q.release(); }
 }
 
-// Each returns { code, body } for the caller to send. `p` is what the request has unlocked (see privacy()).
+// Each returns { code, body } for the caller to send. `p` is what the request has unlocked (see privacy()), `tab` the page it came from.
 const LOCKED = "This is private. Unlock it with its password first";
-export async function createRow(table, raw, p) {
+export async function createRow(table, raw, p, tab) {
   const data = cleanOwn(table, clean(table, raw));
   await stampPot(table, null, data);
   if (!(await mayWrite(null, table, null, data, p))) return { code: 403, body: { error: LOCKED } };
@@ -113,11 +115,12 @@ export async function createRow(table, raw, p) {
   // a new pot's starting balance goes in with it (a private pot is locked the moment it's saved)
   if (table === "pots" && Number(raw.opening) > 0)
     await db.query("INSERT INTO pot_entries (pot_id, amount, note) VALUES ($1, $2, 'Starting balance')", [row.id, Number(raw.opening)]);
+  changed(tab);
   const locked = row.secret ? { lists: new Set(), pots: new Set() } : null;
   if (locked) locked[table].add(String(row.id)); // private: locked from the start, even for whoever made it
   return { code: 201, body: redact(table, [row], locked ?? { lists: new Set(), pots: new Set() })[0] };
 }
-export async function updateRow(table, id, raw, p) {
+export async function updateRow(table, id, raw, p, tab) {
   const data = cleanOwn(table, clean(table, raw));
   delete data.id;
   await stampPot(table, id, data);
@@ -130,10 +133,29 @@ export async function updateRow(table, id, raw, p) {
   const { rows } = await saveRow(table, id, (q) => q.query(
     `UPDATE "${table}" SET ${keys.map((k, i) => `"${k}" = $${i + 2}`)} WHERE id::text = $1 RETURNING *`, [id, ...Object.values(data)]));
   if (!rows.length) return { code: 404, body: { error: "not found" } };
+  changed(tab);
   return { code: 200, body: redact(table, rows, p)[0] };
 }
-export async function deleteRow(table, id, p) {
+export async function deleteRow(table, id, p, tab) {
   if (!(await mayWrite(null, table, id, null, p))) return { code: 403, body: { error: LOCKED } };
   const { rowCount } = await saveRow(table, id, (q) => q.query(`DELETE FROM "${table}" WHERE id::text = $1`, [id]));
+  if (rowCount) changed(tab);
   return rowCount ? { code: 204, body: "" } : { code: 404, body: { error: "not found" } };
+}
+
+// The food shop's week, changed under a lock so two phones ticking at once don't undo each other
+export async function updateWeek(change, tab) {
+  const q = await db.connect();
+  try {
+    await q.query("BEGIN");
+    await q.query("INSERT INTO settings (id, value) VALUES ('meal-week', '{}') ON CONFLICT DO NOTHING");
+    const { rows: [{ value }] } = await q.query("SELECT value FROM settings WHERE id = 'meal-week' FOR UPDATE");
+    const { rows } = await q.query("UPDATE settings SET value = $1 WHERE id = 'meal-week' RETURNING *", [JSON.stringify(changeWeek(value, change))]);
+    await q.query("COMMIT");
+    changed(tab);
+    return { code: 200, body: rows[0] };
+  } catch (e) {
+    await q.query("ROLLBACK");
+    throw e;
+  } finally { q.release(); }
 }

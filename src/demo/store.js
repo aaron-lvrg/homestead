@@ -3,6 +3,7 @@
 import { rowProblem } from "../../shared/accounts.js";
 import { isoDate } from "../../shared/dates.js";
 import { debtBalances, debtProblem } from "../../shared/debts.js";
+import { changeWeek } from "../../shared/food.js";
 import { LINK_OF, LINKS, potEntryFor, wasCounted } from "../../shared/frompot.js";
 import { ROUTINE, TABLES } from "./tables.js";
 
@@ -127,6 +128,12 @@ export function createStore({ saved, onChange = () => {} } = {}) {
 
   // handle("POST", "bills", { name: "Water" }) -> { code: 201, body: { id, … } }
   function handle(method, path, raw) {
+    if (path === "week") {
+      const week = find("settings", "meal-week") ?? insert("settings", { id: "meal-week", value: {} });
+      week.value = changeWeek(week.value, raw);
+      onChange();
+      return { code: 200, body: structuredClone(week) };
+    }
     const [t, id] = path.split("/").map(decodeURIComponent);
     if (!Object.hasOwn(TABLES, t)) return { code: 404, body: { error: "Not in the demo" } };
     if (method === "GET") return { code: 200, body: structuredClone(data[t]) };

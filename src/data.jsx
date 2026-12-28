@@ -1,16 +1,19 @@
 // All household data lives in one in-memory store loaded from the API.
-// Data is small (hundreds of rows), so we load every table once and reload when the window regains focus,
-// which is how changes made by the other person show up.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+// Data is small (hundreds of rows), so we load every table once, and again when the window regains focus or the server says
+// another device changed something (see sync.js).
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "@heroui/react";
 import { colorHex } from "../shared/colors.js";
 import { setCheckinDay } from "../shared/dates.js";
+import { changeWeek } from "../shared/food.js";
 import { setRegion } from "../shared/format.js";
 import { byOrder } from "../shared/order.js";
 import { personNamed } from "../shared/people.js";
 import { monthKey, setPayday } from "../shared/paydays.js";
 import { planPots } from "../shared/potplan.js";
+import { DEMO } from "./demo/demo.js";
 import { SIGNED_OUT } from "./features/signin/Login.jsx";
+import { createLoader, createQueue, listen, TAB } from "./sync.js";
 
 const TABLES = ["settings", "budget_months", "budget_lines", "bills", "pots", "pot_entries",
   "accounts", "account_balances", "lists", "list_items", "goals", "spends", "bill_payments", "contributions", "meals", "routine_items", "routine_ticks", "todos"];
@@ -23,14 +26,20 @@ let TOKENS = {};
 const readTokens = () => TOKENS;
 const writeTokens = (t) => { TOKENS = t; };
 
-async function call(method, url, body) {
-  const headers = { "x-unlock": Object.values(readTokens()).join(",") };
+async function request(method, url, body) {
+  const headers = { "x-unlock": Object.values(readTokens()).join(","), "x-tab": TAB };
   if (body) headers["content-type"] = "application/json";
   const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Request failed (${r.status})`);
+  if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || `Request failed (${r.status})`), { status: r.status });
   return r.status === 204 ? null : r.json();
 }
+
+const withWeek = (settings, changes) => {
+  if (!changes.length) return settings;
+  const week = settings.find((s) => s.id === "meal-week") ?? { id: "meal-week", value: {} };
+  return [...settings.filter((s) => s.id !== "meal-week"), { ...week, value: changes.reduce(changeWeek, week.value) }];
+};
 
 const readLocal = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const writeLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -61,19 +70,26 @@ export function DataProvider({ children }) {
     get("/api/auth-config").then((cfg) => (cfg?.enabled && !cfg.proxy ? get("/api/auth/get-session") : null)).then((s) => setSignedIn(s?.user?.name ?? "")).catch(() => {});
   }, []);
 
-  const load = useCallback(async () => {
-    try {
-      const rows = await Promise.all(TABLES.map((t) => call("GET", `/api/${t}`)));
-      setDb(Object.fromEntries(TABLES.map((t, i) => [t, rows[i].filter((r) => !isPending(t, r.id))])));
+  const [{ load, call, week, tokensChanged }] = useState(() => {
+    const loader = createLoader(() => Promise.all(TABLES.map((t) => request("GET", `/api/${t}`))), (rows) => {
+      const next = Object.fromEntries(TABLES.map((t, i) => [t, rows[i].filter((r) => !isPending(t, r.id))]));
+      setDb({ ...next, settings: withWeek(next.settings, queue.waiting) });
       setError(null);
-    } catch (e) { setError(`Can't reach the server: ${e.message}`); }
-  }, []);
+    });
+    const load = () => loader.load().catch((e) => setError(`Can't reach the server: ${e.message}`));
+    const call = (method, url, body) => (method === "GET" ? request(method, url, body) : loader.save(() => request(method, url, body)));
+    const queue = createQueue({ send: (change) => call("POST", "/api/week", change), onSent: load,
+      onStuck: () => setError("No connection. Keep this page open and your shopping list changes will be saved when it's back"),
+      onRefused: (e) => { setError(e.message); load(); } });
+    return { load, call, week: queue, tokensChanged: loader.stale };
+  });
 
   useEffect(() => {
     load();
     const onFocus = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onFocus);
-    return () => document.removeEventListener("visibilitychange", onFocus);
+    const stop = DEMO ? () => {} : listen(load);
+    return () => { document.removeEventListener("visibilitychange", onFocus); stop(); };
   }, [load]);
 
   const guard = (fn) => async (...args) => {
@@ -152,6 +168,8 @@ export function DataProvider({ children }) {
         setDb((d) => ({ ...d, settings: [...d.settings, saved] }));
       }
     }),
+    // The food shop's week: only what's different is sent (see changeWeek), as both of you can be ticking things off at once.
+    updateWeek: (change) => { setDb((d) => ({ ...d, settings: withWeek(d.settings, [change]) })); return week.add(change); },
   }), [db, load]);
 
   const setting = (id, fallback) => db?.settings.find((s) => s.id === id)?.value ?? fallback;
@@ -168,14 +186,15 @@ export function DataProvider({ children }) {
   const visible = (rows) => (owner === "all" ? rows : rows.filter((r) => r.owner === owner || (owner !== "joint" && r.owner === "joint")));
 
   // Private lists/pots: unlock one with its password (throws with the server's message if wrong), lock them all again.
-  const keepToken = (key, token) => { writeTokens({ ...readTokens(), [key]: token }); setUnlocked((u) => ({ ...u, [key]: true })); };
+  const setTokens = (t) => { writeTokens(t); tokensChanged(); };
+  const keepToken = (key, token) => { setTokens({ ...readTokens(), [key]: token }); setUnlocked((u) => ({ ...u, [key]: true })); };
   const unlock = async (table, id, password) => {
     const { token } = await call("POST", "/api/unlock", { table, id, password });
     keepToken(`${table}:${id}`, token);
     await load();
   };
-  async function lockAll() { const had = Object.keys(readTokens()).length; writeTokens({}); setUnlocked({}); if (had) await load(); }
-  const lockItem = async (key) => { const t = { ...readTokens() }; delete t[key]; writeTokens(t); setUnlocked((u) => ({ ...u, [key]: false })); await load(); };
+  async function lockAll() { const had = Object.keys(readTokens()).length; setTokens({}); setUnlocked({}); if (had) await load(); }
+  const lockItem = async (key) => { const t = { ...readTokens() }; delete t[key]; setTokens(t); setUnlocked((u) => ({ ...u, [key]: false })); await load(); };
 
   // what the pages see: pots carry their monthly top-up from this period's budget (see planPots), and accounts are in your order
   const view = useMemo(() => db && { ...db, pots: planPots(db, monthKey()), accounts: [...db.accounts].sort(byOrder) }, [db]);

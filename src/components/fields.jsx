@@ -28,6 +28,14 @@ export function CommitInput({ value, onCommit, type = "text", label, className =
   );
 }
 
+// Text in a box that's saved when you leave it. Follows the saved copy when the other person changes it, unless you've typed something.
+export function useDraft(saved) {
+  const [text, setText] = useState(saved);
+  const [was, setWas] = useState(saved);
+  if (was !== saved) { setWas(saved); if (text === was) setText(saved); }
+  return [text, setText];
+}
+
 // options: [{ id, label, color }]. A color puts a dot before the label.
 export function Pick({ label, value, onChange, options, hideLabel, className = "", placeholder = "Choose…" }) {
   return (

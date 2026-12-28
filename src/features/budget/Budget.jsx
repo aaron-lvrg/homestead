@@ -7,6 +7,7 @@ import { addMonths, monthLabel } from "../../../shared/dates.js";
 import { money, sum } from "../../../shared/format.js";
 import { isCalendarMonths, monthKey, periodLabel, periodRange } from "../../../shared/paydays.js";
 import { confirmDelete } from "../../components/ConfirmHost.jsx";
+import { useDraft } from "../../components/fields.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import { Empty, Section } from "../../components/Section.jsx";
 import { Stat } from "../../components/Stat.jsx";
@@ -28,10 +29,9 @@ import { JointPayments } from "./WhoPays.jsx";
 function MonthNotes({ monthKey: key }) {
   const { db, update } = useData();
   const saved = db.budget_months.find((m) => m.id === key)?.notes || "";
-  const [text, setText] = useState(saved);
-  const [lastKey, setLastKey] = useState(key);
-  if (lastKey !== key) { setLastKey(key); setText(saved); }
+  const [text, setText] = useDraft(saved);
   const save = async () => {
+    setText(text.trim());
     if (text.trim() === saved.trim()) return;
     await update("budget_months", key, { notes: text.trim() });
     toast.success("Notes saved");
@@ -169,7 +169,7 @@ export default function Budget() {
           })}
           </div>
 
-          <MonthNotes monthKey={key} />
+          <MonthNotes key={key} monthKey={key} />
           <Button variant="danger-soft" size="sm" className="self-start" onPress={async () =>
             (await confirmDelete(`Delete ${monthLabel(key)}'s budget?`, "All its lines and weekly check-in spends go too."))
             && remove("budget_months", key, `${monthLabel(key)}'s budget`)}>

@@ -5,6 +5,7 @@ import { Button, Card, Input, toast } from "@heroui/react";
 import { dateLabel } from "../../../shared/dates.js";
 import { aisleOf, AISLES, listItem, newlyGot, pickMeals, readShop, shoppingList, weekList } from "../../../shared/food.js";
 import { money } from "../../../shared/format.js";
+import { useDraft } from "../../components/fields.jsx";
 import { useEditor } from "../../components/FormModal.jsx";
 import { InfoTip } from "../../components/InfoTip.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
@@ -18,22 +19,23 @@ import { firstUrl, kindOf, KINDS, mealEmoji, MealForm } from "./parts.jsx";
 
 const AISLE_EMOJI = { "Fruit & veg": "🥬", "Meat & fish": "🥩", "Dairy & eggs": "🧀", Bakery: "🍞", Cupboard: "🥫", Frozen: "🧊", Household: "🧻", Other: "🛒" };
 function usePlan() {
-  const { db, setting, setSetting } = useData();
+  const { db, setting, updateWeek } = useData();
   const stored = setting("meal-week", {});
   const plan = { ids: [], pinned: [], got: [], extras: [], removed: [], shops: [], ...stored,
     counts: { dinner: stored.count ?? 7, lunch: 5, breakfast: 7, ...stored.counts } };
   const meals = db.meals.filter((m) => !m.always);
   const picked = plan.ids.map((id) => meals.find((m) => m.id === id)).filter(Boolean);
-  const save = (patch) => setSetting("meal-week", { ...plan, ...patch });
-  return { plan, meals, picked, staples: db.meals.filter((m) => m.always), save };
+  return { plan, meals, picked, staples: db.meals.filter((m) => m.always), change: updateWeek };
 }
 
 // Things bought every week, typed straight into the box. Saved when you click away; merged into the shopping list.
 function Staples({ staples }) {
   const { create, update } = useData();
   const [first] = staples; // one staples row; older extra ones still count on the list
-  const save = (e) => {
-    const ingredients = e.target.value.trim();
+  const [text, setText] = useDraft(first?.ingredients ?? "");
+  const save = () => {
+    const ingredients = text.trim();
+    setText(ingredients);
     if (ingredients === (first?.ingredients ?? "")) return;
     if (first) update("meals", first.id, { ingredients });
     else create("meals", { name: "Every week", ingredients, always: true });
@@ -45,7 +47,7 @@ function Staples({ staples }) {
           <InfoTip label="About Every week">Things you buy every week, like milk, eggs and bread. One per line; they're added to the shopping list every week.</InfoTip>
         </h2>
       </div>
-      <textarea key={first?.id ?? "new"} aria-label="Things you buy every week" rows={8} defaultValue={first?.ingredients} onBlur={save}
+      <textarea aria-label="Things you buy every week" rows={8} value={text} onChange={(e) => setText(e.target.value)} onBlur={save}
         placeholder={"Milk\nEggs\nBread"}
         className="[field-sizing:content] min-h-40 rounded-2xl border border-border bg-field text-field-foreground px-4 py-3 text-sm leading-6" />
     </Card>
@@ -55,7 +57,7 @@ function Staples({ staples }) {
 export default function Meals() {
   const { db } = useData();
   const ed = useEditor();
-  const { plan, meals, picked, staples, save } = usePlan();
+  const { plan, meals, picked, staples, change } = usePlan();
   const needed = shoppingList([...picked, ...staples]);
   const removed = needed.filter((i) => plan.removed.includes(i.key));
   const items = weekList(plan, [...picked, ...staples])
@@ -84,36 +86,37 @@ export default function Meals() {
     });
     return { ids, pinned: keep };
   };
-  const shuffle = () => save(pickWeek());
+  const shuffle = () => change({ set: pickWeek() });
   // A fresh week: new meals, nothing ticked, no one-offs. Pinned meals and the every-week things carry over.
   const nextWeek = () => {
-    save({ ...pickWeek(), got: [], extras: [], removed: [], shops: [] });
+    change({ set: { ...pickWeek(), got: [], extras: [], removed: [], shops: [] } });
     const id = toast("New week started", { description: "Fresh meals, and the list is unticked", timeout: 8000,
-      actionProps: { children: "Undo", variant: "secondary", onPress: () => { save(plan); toast.close(id); } } });
+      actionProps: { children: "Undo", variant: "secondary", onPress: () => { change({ set: plan }); toast.close(id); } } });
   };
-  const pin = (id) => save({ pinned: plan.pinned.includes(id) ? plan.pinned.filter((x) => x !== id) : [...plan.pinned, id] });
+  const pin = (id) => change({ [plan.pinned.includes(id) ? "drop" : "add"]: { pinned: [id] } });
   const addExtra = (e) => {
     e.preventDefault();
     const text = new FormData(e.currentTarget).get("extra").trim();
     if (!text) return;
-    save({ extras: [...plan.extras, text] });
+    change({ add: { extras: [text] } });
     e.currentTarget.reset();
   };
-  const removeItem = (key) => save({ extras: plan.extras.filter((x) => shoppingList([{ ingredients: x }])[0]?.key !== key), got: plan.got.filter((k) => k !== key),
-    removed: needed.some((i) => i.key === key) ? [...new Set([...plan.removed, key])] : plan.removed });
-  const putBack = (key) => save({ removed: plan.removed.filter((k) => k !== key) });
+  const removeItem = (key) => change({ drop: { extras: plan.extras.filter((x) => shoppingList([{ ingredients: x }])[0]?.key === key), got: [key] },
+    add: { removed: needed.some((i) => i.key === key) ? [key] : [] } });
+  const putBack = (key) => change({ drop: { removed: [key] } });
   const tickPasted = (keys, extras) => {
-    save({ extras: [...plan.extras, ...extras], got: [...new Set([...plan.got, ...keys, ...shoppingList([{ ingredients: extras.join("\n") }]).map((i) => i.key)])] });
+    const ticked = { extras, got: [...keys, ...shoppingList([{ ingredients: extras.join("\n") }]).map((i) => i.key)].filter((k) => !got.has(k)) };
+    change({ add: ticked });
     const id = toast(`${keys.length + extras.length} ticked off`, { timeout: 8000,
-      actionProps: { children: "Undo", variant: "secondary", onPress: () => { save({ extras: plan.extras, got: plan.got }); toast.close(id); } } });
+      actionProps: { children: "Undo", variant: "secondary", onPress: () => { change({ drop: ticked }); toast.close(id); } } });
   };
   const reroll = (id) => {
     const kind = kindOf(meals.find((m) => m.id === id));
     const [next] = pickMeals(meals.filter((m) => kindOf(m) === kind && !plan.ids.includes(m.id)), 1);
     if (!next) return toast("No other meals to swap in. Add a few more");
-    save({ ids: plan.ids.map((x) => (x === id ? next.id : x)), pinned: plan.pinned.filter((x) => x !== id) });
+    change({ set: { ids: plan.ids.map((x) => (x === id ? next.id : x)) }, drop: { pinned: [id] } });
   };
-  const toggle = (key) => save({ got: got.has(key) ? plan.got.filter((k) => k !== key) : [...plan.got, key] });
+  const toggle = (key) => change({ [got.has(key) ? "drop" : "add"]: { got: [key] } });
   const label = (i) => { const n = i.name[0].toUpperCase() + i.name.slice(1); return i.qty > 1 ? `${n} ×${i.qty}` : n; };
   const copy = async () => {
     try { await navigator.clipboard.writeText(aisles.map(([a, xs]) => [a, ...xs.filter((i) => !got.has(i.key)).map(label)]).filter((g) => g.length > 1).map((g) => g.join("\n")).join("\n\n")); toast.success("Shopping list copied"); }
@@ -152,7 +155,7 @@ export default function Meals() {
                       <label className="flex items-center gap-2 text-xs text-muted">
                         {saved < plan.counts[kind] && <span>only {saved} saved</span>}
                         <select value={plan.counts[kind]} aria-label={`${title} to pick`}
-                          onChange={(e) => save({ counts: { ...plan.counts, [kind]: Number(e.target.value) } })}
+                          onChange={(e) => change({ set: { counts: { ...plan.counts, [kind]: Number(e.target.value) } } })}
                           className="picker tabular-nums">
                           {Array.from({ length: 15 }, (_, n) => <option key={n} value={n}>{n}</option>)}
                         </select>
@@ -186,7 +189,7 @@ export default function Meals() {
                 );
               })}
             </Card>
-            <Staples staples={staples} />
+            <Staples key={staples[0]?.id ?? "new"} staples={staples} />
           </div>
 
           <Card className="section p-4 sm:p-6 gap-5">
@@ -255,7 +258,7 @@ export default function Meals() {
           </Card>
         </div>
       )}
-      {finishing && <ShopForm shop={thisShop} onSaved={(id) => save({ shops: [...plan.shops, id] })} onClose={() => setFinishing(false)} />}
+      {finishing && <ShopForm shop={thisShop} onSaved={(id) => change({ add: { shops: [id] } })} onClose={() => setFinishing(false)} />}
       {pasting && <PasteList items={items} got={got} onSave={tickPasted} onClose={() => setPasting(false)} />}
       {ed.isOpen && <MealForm editing={ed.editing} onClose={ed.close} />}
     </>

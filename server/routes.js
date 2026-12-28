@@ -1,10 +1,11 @@
 import { keys } from "./api-keys.js";
 import { COLS, db, getSetting, putSetting } from "./db.js";
 import { readJson, send } from "./http.js";
+import { changed, live } from "./live.js";
 import { ntfy, push, VAPID } from "./notify.js";
 import { attempts, makeToken, passwordMatches, privacy, PRIVATE_TABLES, redact } from "./privacy.js";
 import { restore } from "./restore.js";
-import { createRow, deleteRow, updateRow } from "./rows.js";
+import { createRow, deleteRow, updateRow, updateWeek } from "./rows.js";
 import { ask, auth, update, VERSION } from "./services.js";
 
 async function system(req, res, id) {
@@ -84,15 +85,18 @@ export async function api(req, res, [table, id]) {
     res.setHeader("content-disposition", `attachment; filename="homestead-${new Date().toISOString().slice(0, 10)}.json"`);
     return send(res, 200, all);
   }
-  if (table === "restore" && req.method === "POST") return send(res, 200, await restore(await readJson(req, 50e6)));
+  if (table === "restore" && req.method === "POST") { const done = await restore(await readJson(req, 50e6)); changed(); return send(res, 200, done); }
+  if (table === "live" && req.method === "GET") return live(res);
+  const tab = req.headers["x-tab"];
+  if (table === "week" && req.method === "POST") { const r = await updateWeek(await readJson(req), tab); return send(res, r.code, r.body); }
   if (!COLS[table]) return send(res, 404, { error: "unknown table" });
 
   const p = await privacy(req);
   if (req.method === "GET" && !id)
     return send(res, 200, redact(table, (await db.query(`SELECT * FROM "${table}" ORDER BY created_at, id`)).rows, p));
 
-  if (req.method === "POST" && !id) { const r = await createRow(table, await readJson(req), p); return send(res, r.code, r.body); }
-  if (req.method === "PATCH" && id) { const r = await updateRow(table, id, await readJson(req), p); return send(res, r.code, r.body); }
-  if (req.method === "DELETE" && id) { const r = await deleteRow(table, id, p); return send(res, r.code, r.body); }
+  if (req.method === "POST" && !id) { const r = await createRow(table, await readJson(req), p, tab); return send(res, r.code, r.body); }
+  if (req.method === "PATCH" && id) { const r = await updateRow(table, id, await readJson(req), p, tab); return send(res, r.code, r.body); }
+  if (req.method === "DELETE" && id) { const r = await deleteRow(table, id, p, tab); return send(res, r.code, r.body); }
   send(res, 405, { error: "method not allowed" });
 }
